@@ -45,21 +45,18 @@ void print_tensor(Tensor& t) {
 
 
 int main () {
-    const std::string MODEL_PATH = "./models/gpt2/model.safetensors";
+    const std::string MODEL_PATH = "./models/gpt2/";
     const std::string TOKENSIZER_PATH = "./models/gpt2/";
 
-    // const std::string NAME = "hello";
-    // InferenceModel model(NAME);
-    // model.from_safetensor(MODEL_PATH);
+    // InferenceModel model(MODEL_PATH);
 
     // model.list_items();
     
-    Tensor t({2,2});
-    Tensor d({1});
-    d.item<float>() = 1;
-    t({0,0}) = d;
+    // model.predict("Hello, How are you? What is the capital of france?");
 
-    std::cout << t({0,0}).item<float>() << "\n";
+    Tensor a({10,0});
+    // for (auto i = a.begin<float>(); i != a.end<float>(); ++i) std::cout << *i << " ";
+    std::cout << *a.begin<float>();
     return 0;
 }
 

@@ -48,7 +48,7 @@ void Tokenizer::load_merge(const std::string& path) {
     }
 }
 
-Tokenizer::Tokenizer(const std::string& path) : EOS(get_eos_id(path)){
+Tokenizer::Tokenizer(const std::string& path) : EOS(get_eos_id(path + "/config.json")){
     const std::string MERGE_PATH = path + "/merges.txt";
     const std::string VOCAB_PATH = path + "/vocab.json";
     load_merge(MERGE_PATH);
@@ -166,7 +166,7 @@ std::vector<int> Tokenizer::get_lowest_pair(std::vector<std::string>& symbols) c
 void Tokenizer::bpe_merge(std::vector<std::string>& symbols) const{
     
     while(true) {
-        std::cout << "The array now: ";
+        // std::cout << "The array now: ";
         // for (auto d : symbols) std::cout << d << ", ";
         // std::cout << "\n";
         std::vector<int> lowest_pair = get_lowest_pair(symbols);

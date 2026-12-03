@@ -29,10 +29,15 @@ class InferenceModel {
         void list_items();   
         std::string predict(std::string);
         int predict_next(const std::vector<int>&);
-    
+        Tensor batch_layer_norm(Tensor&, Tensor&, Tensor&);
+
     private:
+        friend struct ModelNumericsAccess;
         Tokenizer tokenizer_;
         Tensor vectorize(const std::vector<int>&);
         json config_;
-        int n_dim_;
+        int N_DIM;
+        int MAX_CTX;
+        int NUM_HEADS;
+        float NORM_EPSILON;
 };
