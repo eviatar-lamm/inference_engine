@@ -6,14 +6,33 @@
 
 
 
-Tensor::Tensor(std::vector<size_t> shape) : shape(shape) , offset(0){
-    storage_ = std::make_shared<Storage>(count_elements(shape), DType::F32);
+Tensor::Tensor(std::vector<size_t> shape, DType dtype) : shape(shape) , offset(0){
+    if (std::find(shape.begin(), shape.end(), 0) != shape.end()) {
+        shape = std::vector<size_t>();
+        is_empty = true;
+    } else {
+    storage_ = std::make_shared<Storage>(count_elements(shape), dtype);
+    this->dtype = dtype;
     strides = calulate_strides(shape);
-
+    }
 }
 
+Tensor::Tensor(Tensor& other) : Tensor(other.shape, other.dtype){
+    switch(other.dtype) {
+        default:
+            auto other_it = other.begin<float>();
+            auto current = begin<float>();
+            while (other_it != other.end<float>()) {
+                *current = *other_it;
+                ++current;
+                ++other_it;
+            }
+    }
+}
 
-Tensor::Tensor(std::vector<size_t> shape, std::shared_ptr<Storage> storage) : shape(shape) , storage_(std::move(storage)), offset(0) {
+Tensor::Tensor(std::vector<size_t> shape, std::shared_ptr<Storage> storage) 
+: shape(shape) , storage_(std::move(storage)), offset(0) {
+    
     strides = calulate_strides(shape);
     dtype = storage_.get()->dtype;
 }
@@ -52,27 +71,14 @@ size_t Tensor::get_raw_index(std::vector<size_t> index, Tensor& tensor) {
 
 
 
-Tensor& Tensor::operator=(Tensor& other) {
-    if (other.shape != shape) {
-        std::cerr << "Trying to assign tensors with incompatible shapes: (";
-        for (auto i : shape) std::cout << i << ", ";
-        std::cout << ") and (";
-        for (auto i : other.shape) std::cout << i << ", ";
-        std::cout << ")" << std::endl; 
-        return *this;
-    }
-    switch (dtype) {
-        default:
-            auto current_itr = begin<float>();
-            auto other_itr = other.begin<float>();
-            while (current_itr != end<float>()) {
-                *current_itr = *other_itr;
-                ++current_itr;
-                ++other_itr;
-            }
-            break;
-        
-    }
+Tensor& Tensor::operator=(const Tensor& other) {
+    shape = other.shape;
+    strides = other.strides;
+    storage_ = other.storage_;
+    offset = other.offset;
+    dtype = other.dtype;
+    is_empty = other.is_empty;
+    is_contigouse_ = other.is_contigouse_;
     return *this;
 
 
@@ -100,15 +106,32 @@ Tensor Tensor::operator()(std::vector<size_t> index) {
 size_t Tensor::size() {
     return count_elements(shape);
 }
-// Tensor + Tensor
 
 
 
+
+Tensor Tensor::reshape(std::vector<size_t> new_shape) {
+    if (count_elements(new_shape) != count_elements(shape)) {
+        std::cerr << "Cannot reshape, new shape: " << print_shape(new_shape) << "does not have the same number of elements as the old: " << print_shape(shape) << "\n";
+        return *this;
+    }
+
+    std::vector<float> scalars;
+    std::vector<size_t> basic_strides = calulate_strides(shape);
+    std::vector<size_t> new_strides = calulate_strides(new_shape);
+    for (int i = 0; i < strides.size(); ++i) scalars.push_back(strides[i]/basic_strides[i]);
+    int i = new_strides.size() - 1, j = scalars.size() - 1;
+    
+    while (i >= 0 && j >= 0) new_strides[i--] *= scalars[j--];
+    Tensor res(new_shape, storage_);
+    res.strides = new_strides;
+    return res;
+}
 
 
 Tensor Tensor::operator+(Tensor& other) {
     if (size() != other.size()) {   
-        throw std::invalid_argument("Tensor sizes do not match");
+        throw std::invalid_argument("Tensor sizes do not match: " + print_shape(shape) + "with " + print_shape(other.shape));
     }
 
     Tensor result(shape);
@@ -178,6 +201,26 @@ Tensor Tensor::operator*(float other) {
     return result;
 }
 
+Tensor Tensor::operator/(float other) {
+    Tensor result(shape);
+    switch(dtype) {
+        case(DType::F32):{
+            auto i = this->begin<float>();
+            auto res_i = result.begin<float>();
+
+            while (i != this->end<float>()) {
+                *res_i = *i / other;
+                ++res_i;
+                ++i;
+            }
+            break;}
+        default:
+            return Tensor(shape);
+    }
+
+    return result;
+}
+
 
 
 
@@ -186,7 +229,7 @@ Tensor Tensor::operator*(float other) {
 
 Tensor Tensor::operator*(Tensor& other) {
     if (size() != other.size()) {
-        throw std::invalid_argument("Tensor sizes do not match");
+        throw std::invalid_argument("Tensor sizes do not match: " + print_shape(shape) + "with " + print_shape(other.shape));
     }
 
     Tensor result(shape);
@@ -213,33 +256,47 @@ Tensor Tensor::operator*(Tensor& other) {
 }
 
 
-
-
-Tensor Tensor::slice(size_t dim, Slice slice) {
-    // Checking dimentions
-    if (dim >= shape.size()) {
-        std::cout << "Invalid dim " << dim << " out of bounds " << shape.size();
-        return *this;
-    }
-    
-    // Calculating tensor offset
-    std::vector<size_t> res_shape;
-
-    int start = 0;
-    int end = shape[dim];
-    
-    if (slice.start.has_value()) start = slice.start.value();
-    if (slice.stop.has_value()) end = slice.stop.value();
-    
-    // Constructing the output tensor shape
-    res_shape = shape;
-    res_shape[dim] = (end - start + 1)/slice.step;
-    
-    Tensor res(res_shape, storage_);
-    res.strides = strides;
-    res.strides[dim] *= slice.step;
-    
-    return res;
+bool Tensor::is_contigouse() {
+    return is_contigouse_;
 }
+
+// Calculated Tensor's mean, along all axies
+float Tensor::mean(Tensor& t) {
+    float res = 0;
+    if (t.is_contigouse()) {
+        switch (t.dtype) {
+            default:
+                float* data = t.get_raw<float>();
+                for (int i = 0; i < t.size(); ++i) res += data[i];
+            }
+        } else {
+            switch (t.dtype) {
+                default:
+                for (auto i = t.begin<float>(); i != t.end<float>(); ++i) res += *i;
+                return res / t.size();
+            }
+        }
+    return res / t.size();
+}
+
+// Calculated Tensor's mean, along all axies
+float Tensor::std(Tensor& t) {
+    float res = 0;
+    float mean = Tensor::mean(t);
+    if (t.is_contigouse()) {
+        switch (t.dtype) {
+            default:
+                float* data = t.get_raw<float>();
+                for (int i = 0; i < t.size(); ++i) res += std::pow(data[i] - mean, 2);
+            }
+        } else {
+            switch (t.dtype) {
+                default:
+                for (auto i = t.begin<float>(); i != t.end<float>(); ++i) res += std::pow(*i - mean, 2);
+            }
+        }
+    return res / t.size();
+}
+
 
 

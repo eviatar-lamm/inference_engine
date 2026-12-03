@@ -11,6 +11,15 @@
 #include "json.hpp"
 
 size_t count_elements(std::vector<size_t> shape);
+inline std::string print_shape(std::vector<size_t> vec) {
+    std::string s =  "(";
+    for (auto i : vec) s += std::to_string(i) + ", ";
+    s += ")";
+
+    return s;
+    
+}
+
 
 struct Slice {
     std::optional<int64_t> start;

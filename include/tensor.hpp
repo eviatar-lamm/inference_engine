@@ -23,9 +23,10 @@ class Tensor {
         size_t offset = 0;
         bool is_empty = false;
         Tensor(std::vector<size_t> shape, std::shared_ptr<Storage>);
-        Tensor(std::vector<size_t> shape);
-
-        Tensor slice(size_t dim, Slice slice);
+        Tensor(std::vector<size_t> shape, DType dtype = DType::F32);
+        Tensor(Tensor&);
+        Tensor(Tensor&&) = default;
+        Tensor reshape(std::vector<size_t>);
         
         template <typename T>
         T& item() {
@@ -63,10 +64,12 @@ class Tensor {
         Tensor operator+(Tensor& other);
         Tensor operator+(int other);
         Tensor operator*(float);
+        Tensor operator/(float);
         Tensor operator*(Tensor& other);
         Tensor operator()(std::vector<size_t>);
         size_t size();
-        Tensor& operator=(Tensor& );
+        
+        Tensor& operator=(const Tensor& );
 
         template <typename... Args>
             requires (std::same_as<Args, Slice> && ...)
@@ -108,13 +111,17 @@ class Tensor {
             res.strides = res_strides;
             std::cout << "total: " << total_offest << " paretnt: " << offset << std::endl;
             res.offset = total_offest + offset;
+            res.is_contigouse_ = false;
         return res;
         }
-
+        bool is_contigouse();
         static size_t get_raw_index(std::vector<size_t> index, Tensor&);
+        static float mean(Tensor&);
+        static float std(Tensor&);
+        bool is_contigouse_ = true;
+    
     private:
         std::shared_ptr<Storage> storage_;
-        bool is_contigouse = false;
         std::vector<size_t> index_ = std::vector<size_t>(shape.size());
 
 };

@@ -1,3 +1,76 @@
+# Tensor smoke test
+
+```sh
+cmake -S . -B build-tests -DBUILD_TESTING=ON
+cmake --build build-tests --target tensor_tests
+ctest --test-dir build-tests -L tensor_smoke --output-on-failure
+```
+
+The smoke group covers F32 allocation, indexing, iteration, arithmetic, shared
+views, slicing, dense reshape, and the new copy/assignment behavior. Copy
+construction makes an independent dense tensor, including from offset/stepped
+views; assignment replaces metadata and shares storage. Cases also cover scalar
+and leading-zero empty copies, assignment from a const source or temporary,
+storage lifetime, reassignment, and self-assignment. Value checks inspect tensors
+by reference so an implicit deep copy cannot hide view/iterator errors.
+
+Run only the new copy/assignment cases:
+
+```sh
+ctest --test-dir build-tests -R '^tensor\.(copy_|assign_)' --output-on-failure
+```
+
+Use the sanitized build below
+with `-L tensor_smoke` to check memory safety too. All tensor cases have a ten-second
+timeout so broken iteration cannot hang the run.
+
+The 20 smoke cases pass in normal and ASan/UBSan builds. The full tensor suite
+has 33 cases with six reshape failures outside this smoke group, including a
+crash in `reshape_empty`.
+Empty tensors are checked by shape and size without iterating or reading values.
+Tests do not require exceptions;
+failed checks print a message and exit unsuccessfully. The smoke group is a basic
+functionality check, not full coverage of empty shapes or non-F32 copying.
+
+# Tensor reshape
+
+Run the reshape cases without building the model or tokenizer tests:
+
+```sh
+cmake -S . -B build-tests -DBUILD_TESTING=ON
+cmake --build build-tests --target tensor_tests
+ctest --test-dir build-tests -R '^tensor\.reshape_' --output-on-failure
+```
+
+The 11 cases cover dense layout and shared writes, offset views and slices,
+stepped views, contiguity metadata, gaps between rows, singleton axes, scalars,
+empty shapes, and mismatched element counts. A flatten across gaps must preserve
+the logical elements. The mismatched-size case checks the current behavior of
+returning the original tensor.
+
+To detect undefined behavior, including division by zero for empty shapes:
+
+```sh
+cmake -S . -B build-tests-sanitized -DBUILD_TESTING=ON \
+  -DCMAKE_CXX_FLAGS="-g -fsanitize=address,undefined -fno-omit-frame-pointer"
+cmake --build build-tests-sanitized --target tensor_tests
+UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-tests-sanitized \
+  -R '^tensor\.reshape_' --output-on-failure
+```
+
+Current results: 5 pass and 6 fail in the normal build and with sanitizers
+stopping on errors. Both offset cases, stepped splitting, contiguity metadata,
+and flattening gapped rows fail. `reshape_empty` crashes in the latest normal
+run; sanitizers detect division by zero there. Empty-shape coverage checks
+metadata only, including in
+the `empty_tensor` and `copy_empty` tests.
+
+`include(CTest)` defaults `BUILD_TESTING` to `ON`. When enabled, the test
+executables join the default build. To keep them available but build only the
+application, use `cmake --build build --target inference`. To disable them in
+that build directory, run `cmake -S . -B build -DBUILD_TESTING=OFF`.
+Building test executables does not run them; `ctest` runs them separately.
+
 # GPT-2 tokenizer comparison
 
 The 35 English/ASCII cases in `tokenizer_reference.json` contain exact token IDs
@@ -31,3 +104,26 @@ Add `--write` to regenerate the expected IDs after changing inputs. The fixture
 records the source URL and SHA-256 hashes of the encoder, vocabulary, and merges;
 verification checks these as well as the IDs. Use `--model-dir` to select another
 directory containing the GPT-2 tokenizer files.
+
+# Model numerical comparison
+
+Compare learned GPT-2 positional embeddings (`wte[token] + wpe[position]`) and
+last-axis layer norm against independent NumPy FP32 calculations. The reference
+uses population variance and `gamma * (x - mean) / sqrt(variance + epsilon) + bias`.
+It reads the local safetensors checkpoint directly, independently of the C++ loader.
+
+Requires NumPy and the GPT-2 checkpoint/config/tokenizer files in `models/gpt2`:
+
+```sh
+cmake -S . -B build-tests -DBUILD_TESTING=ON -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
+cmake --build build-tests --target model_numerics
+ctest --test-dir build-tests -R model.numpy_reference --output-on-failure
+```
+
+Alternatively, run `.venv/bin/python tests/check_model_numerics.py build-tests/model_numerics`
+and optionally pass `--model-dir /path/to/gpt2`. Every case reports its maximum
+absolute error and non-finite count; the tolerance is `atol=1e-5, rtol=1e-5`.
+Cases cover single/repeated/mixed tokens, the context boundary, empty embeddings,
+the first block's layer norm with real weights, fractional means, learned scale/bias,
+constant and low-variance rows, width one, GPT-2 width, and rank-one/rank-three inputs.
+Each case runs separately so a crash does not hide subsequent failures.
