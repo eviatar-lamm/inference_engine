@@ -1,1 +1,0 @@
-/usr/bin/c++  -arch arm64 -Wl,-search_paths_first -Wl,-headerpad_max_install_names CMakeFiles/inference.dir/src/main.cpp.o CMakeFiles/inference.dir/src/safetensor.cpp.o CMakeFiles/inference.dir/src/tensor.cpp.o CMakeFiles/inference.dir/src/model.cpp.o CMakeFiles/inference.dir/src/storage.cpp.o CMakeFiles/inference.dir/src/tokenizer.cpp.o -o inference

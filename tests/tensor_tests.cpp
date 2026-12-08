@@ -194,7 +194,13 @@ void reshape_contiguity() {
     auto tensor = make_tensor({2, 4}, {1, 2, 3, 4, 5, 6, 7, 8});
     auto view = tensor[Slice{}, Slice{0, 3, 2}];
     auto reshaped = view.reshape({4});
-    check(!reshaped.is_contigouse(), "a reshape with stride two must remain noncontiguous");
+    check(reshaped.is_contigouse(), "reshaping a noncontiguous view must produce a contiguous copy");
+    check(reshaped.shape == std::vector<std::size_t>{4}, "reshape must use the requested shape");
+    check(reshaped.strides == std::vector<std::size_t>{1}, "contiguous flatten must have unit stride");
+    check(reshaped.offset == 0, "contiguous copy must start at offset zero");
+    check_values(reshaped, {1, 3, 5, 7});
+    reshaped({0}).item<float>() = 99;
+    check_values(view, {1, 3, 5, 7});
 }
 
 void reshape_gapped_flatten() {
@@ -225,8 +231,9 @@ void reshape_scalar() {
 void reshape_empty() {
     Tensor tensor({2, 0, 3});
     auto reshaped = tensor.reshape({0, 6});
-    check(reshaped.shape == std::vector<std::size_t>{0, 6}, "wrong empty reshape dimensions");
-    check(reshaped.size() == 0, "empty reshape must keep zero elements");
+    check(reshaped.is_empty, "rejected empty reshape must remain empty");
+    check(reshaped.shape == tensor.shape, "rejected empty reshape must retain the original shape");
+    check(reshaped.size() == tensor.size(), "rejected empty reshape must retain the original size");
 }
 
 void reshape_mismatched_size() {

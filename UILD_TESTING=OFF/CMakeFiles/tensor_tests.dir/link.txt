@@ -1,1 +1,0 @@
-/usr/bin/c++  -arch arm64 -Wl,-search_paths_first -Wl,-headerpad_max_install_names CMakeFiles/tensor_tests.dir/tests/tensor_tests.cpp.o CMakeFiles/tensor_tests.dir/src/tensor.cpp.o CMakeFiles/tensor_tests.dir/src/storage.cpp.o -o tensor_tests
