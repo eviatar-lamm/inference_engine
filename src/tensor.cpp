@@ -18,15 +18,17 @@ Tensor::Tensor(std::vector<size_t> shape, DType dtype) : shape(shape) , offset(0
 }
 
 Tensor::Tensor(Tensor& other) : Tensor(other.shape, other.dtype){
-    switch(other.dtype) {
-        default:
-            auto other_it = other.begin<float>();
-            auto current = begin<float>();
-            while (other_it != other.end<float>()) {
-                *current = *other_it;
-                ++current;
-                ++other_it;
-            }
+    if (!is_empty){
+        switch(other.dtype) {
+            default:
+                auto other_it = other.begin<float>();
+                auto current = begin<float>();
+                while (other_it != other.end<float>()) {
+                    *current = *other_it;
+                    ++current;
+                    ++other_it;
+                }
+        }
     }
 }
 
@@ -84,6 +86,8 @@ Tensor& Tensor::operator=(const Tensor& other) {
 
 }
 
+
+// Returns tensor at given index numpy like
 Tensor Tensor::operator()(std::vector<size_t> index) {
     // Checking index dims
     for (int i = 0; i <index.size(); ++i) if (index[i] >= shape[i]) return Tensor({});
@@ -102,31 +106,66 @@ Tensor Tensor::operator()(std::vector<size_t> index) {
 
 
 
-
+// Returns the number of element in a tensor
 size_t Tensor::size() {
     return count_elements(shape);
 }
 
 
-
-
+//Reshapes Tensor to desired shape
 Tensor Tensor::reshape(std::vector<size_t> new_shape) {
     if (count_elements(new_shape) != count_elements(shape)) {
         std::cerr << "Cannot reshape, new shape: " << print_shape(new_shape) << "does not have the same number of elements as the old: " << print_shape(shape) << "\n";
         return *this;
     }
+    if (is_empty) {
+        std::cerr << "Cannot reshape empty tensor" << std::endl;
+        return *this;
+    }
 
-    std::vector<float> scalars;
-    std::vector<size_t> basic_strides = calulate_strides(shape);
-    std::vector<size_t> new_strides = calulate_strides(new_shape);
-    for (int i = 0; i < strides.size(); ++i) scalars.push_back(strides[i]/basic_strides[i]);
-    int i = new_strides.size() - 1, j = scalars.size() - 1;
+    if (is_contigouse()) {
+        Tensor res(new_shape, storage_);
+        res.offset = offset;
+        return res;
+    } else {
+        Tensor res(*this);
+        res.shape = new_shape;
+        res.strides = calulate_strides(new_shape);
+        return res;
+    }
+
+// Reshapes Tensor to desired shape. In case of invalid shape return itself 
+// This is strides aware implementation
+// Tensor Tensor::reshape(std::vector<size_t> new_shape) {
+//     if (count_elements(new_shape) != count_elements(shape)) {
+//         std::cerr << "Cannot reshape, new shape: " << print_shape(new_shape) << "does not have the same number of elements as the old: " << print_shape(shape) << "\n";
+//         return *this;
+//     }
+//     bool is_reshapble_contigues = true;
+//     std::vector<int> scalars;
+//     std::vector<size_t> basic_strides = calulate_strides(shape);
+//     std::vector<size_t> new_strides = calulate_strides(new_shape);
+
+//     // Calculating the strides scalars, for non contigues tensors
+//     for (int i = 0; i < strides.size(); ++i) {
+//         int scalar = strides[i]/basic_strides[i];
+//         if (scalar != 1 && i != strides.size() - 1) is_reshapble_contigues = false;
+//         scalars.push_back(scalar);
+//     }
     
-    while (i >= 0 && j >= 0) new_strides[i--] *= scalars[j--];
-    Tensor res(new_shape, storage_);
-    res.strides = new_strides;
-    return res;
+//     if (is)
+//     int i = new_strides.size() - 1;
+//     for (int j = scalars.size() - 1; j >= 0; --j) {
+//         for (int k = i--; k >= 0; --k) new_strides[k] *= scalars[j];
+//     }
+//     Tensor res(new_shape, storage_);
+//     res.strides = new_strides;
+//     res.offset = offset;
+//     res.is_contigouse_ = is_contigouse();
+//     return res;
 }
+
+
 
 
 Tensor Tensor::operator+(Tensor& other) {

@@ -54,9 +54,12 @@ int main () {
     
     // model.predict("Hello, How are you? What is the capital of france?");
 
-    Tensor a({10,0});
-    // for (auto i = a.begin<float>(); i != a.end<float>(); ++i) std::cout << *i << " ";
-    std::cout << *a.begin<float>();
+    Tensor a({3,2});
+    int j = 1;
+    for (auto i = a.begin<float>(); i != a.end<float>(); ++i) *i = j++;
+    Tensor b = a[Slice({0,2,2})];
+    Tensor res = b.reshape({4});
+    for (auto i = res.begin<float>(); i != res.end<float>(); ++i) std::cout << " " << *i;
     return 0;
 }
 
