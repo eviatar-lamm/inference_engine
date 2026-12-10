@@ -5,6 +5,8 @@ project(inference_engine LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+
+
 add_executable(inference
     src/main.cpp
     src/safetensor.cpp
@@ -13,6 +15,18 @@ add_executable(inference
     src/storage.cpp
     src/tokenizer.cpp
 )
+
+
+option(ENABLE_PROFILING "Enable profiling flags" OFF)
+
+if(ENABLE_PROFILING)
+    target_compile_options(inference PRIVATE
+        -O3
+        -g
+        -fno-omit-frame-pointer
+        -march=native
+    )
+endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(inference PRIVATE
@@ -60,6 +74,22 @@ if(BUILD_TESTING)
     target_include_directories(tensor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
     foreach(test_case IN ITEMS
+        matmul_square
+        matmul_rectangular_wide
+        matmul_rectangular_narrow
+        matmul_single_row
+        matmul_single_column
+        matmul_fractional
+        matmul_block_boundaries
+        matmul_left_slice
+        matmul_right_slice
+        matmul_both_slices
+        move_construct_dense
+        move_construct_view
+        move_construct_empty
+        move_assign_dense
+        move_assign_view
+        move_assign_empty
         copy_dense
         copy_view
         copy_scalar
@@ -75,6 +105,8 @@ if(BUILD_TESTING)
         view_indexing
         view_iteration
         view_arithmetic
+        slice_stop_exclusive
+        contiguous_slice
         stepped_slice
         stepped_slice_remainder
         inner_axis_slice
@@ -98,9 +130,16 @@ if(BUILD_TESTING)
         set_tests_properties(tensor.${test_case} PROPERTIES TIMEOUT 10)
     endforeach()
     set_tests_properties(
+        tensor.matmul_square tensor.matmul_rectangular_wide tensor.matmul_rectangular_narrow
+        tensor.matmul_single_row tensor.matmul_single_column tensor.matmul_fractional
+        tensor.matmul_block_boundaries tensor.matmul_left_slice tensor.matmul_right_slice
+        tensor.matmul_both_slices
+        tensor.move_construct_dense tensor.move_construct_view tensor.move_construct_empty
+        tensor.move_assign_dense tensor.move_assign_view tensor.move_assign_empty
         tensor.dense_layout tensor.dense_arithmetic tensor.allocated_size
         tensor.view_size tensor.view_indexing tensor.view_iteration tensor.view_arithmetic
-        tensor.stepped_slice tensor.inner_axis_slice tensor.nested_slice
+        tensor.slice_stop_exclusive tensor.contiguous_slice tensor.stepped_slice
+        tensor.inner_axis_slice tensor.nested_slice
         tensor.scalar_tensor tensor.reshape_dense
         tensor.copy_dense tensor.copy_view tensor.copy_scalar tensor.copy_empty
         tensor.assign_dense tensor.assign_view tensor.assign_lifetime tensor.assign_self

@@ -53,13 +53,12 @@ int main () {
     // model.list_items();
     
     // model.predict("Hello, How are you? What is the capital of france?");
-
-    Tensor a({3,2});
-    int j = 1;
-    for (auto i = a.begin<float>(); i != a.end<float>(); ++i) *i = j++;
-    Tensor b = a[Slice({0,2,2})];
-    Tensor res = b.reshape({4});
-    for (auto i = res.begin<float>(); i != res.end<float>(); ++i) std::cout << " " << *i;
+    auto source = Tensor({3, 4});
+    auto view = source[Slice{1, 3}, Slice{1, 4, 2}];
+    Tensor target({1});
+    target = view;
+    target({0,0}).item<float>() = 1;
+    std::cout << view({0,0}).get_raw<float>() << " " << &source({1,1}).item<float>() << " " << view.offset;
     return 0;
 }
 

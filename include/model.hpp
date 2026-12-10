@@ -18,6 +18,12 @@
 using json = nlohmann::json;
 
 
+struct QKV {
+    Tensor Q;
+    Tensor K;
+    Tensor V;
+};
+
 class InferenceModel {
 
     public:
@@ -32,6 +38,7 @@ class InferenceModel {
         Tensor batch_layer_norm(Tensor&, Tensor&, Tensor&);
 
     private:
+        QKV project_qkv(Tensor&, Tensor&, Tensor&);
         friend struct ModelNumericsAccess;
         Tokenizer tokenizer_;
         Tensor vectorize(const std::vector<int>&);
@@ -40,4 +47,5 @@ class InferenceModel {
         int MAX_CTX;
         int NUM_HEADS;
         float NORM_EPSILON;
+        int NUM_LAYERS;
 };

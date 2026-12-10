@@ -17,6 +17,13 @@ Tensor::Tensor(std::vector<size_t> shape, DType dtype) : shape(shape) , offset(0
     }
 }
 
+Tensor::Tensor(Tensor&& other) : Tensor(other.shape, std::move(other.storage_), other.dtype) {
+    offset = other.offset;
+    strides = other.strides;
+    is_empty = other.is_empty;
+    is_contigouse_ = other.is_contigouse();
+}
+
 Tensor::Tensor(Tensor& other) : Tensor(other.shape, other.dtype){
     if (!is_empty){
         switch(other.dtype) {
@@ -32,11 +39,11 @@ Tensor::Tensor(Tensor& other) : Tensor(other.shape, other.dtype){
     }
 }
 
-Tensor::Tensor(std::vector<size_t> shape, std::shared_ptr<Storage> storage) 
+Tensor::Tensor(std::vector<size_t> shape, std::shared_ptr<Storage> storage, DType dtype) 
 : shape(shape) , storage_(std::move(storage)), offset(0) {
     
     strides = calulate_strides(shape);
-    dtype = storage_.get()->dtype;
+    dtype = dtype;
 }
 
 
@@ -68,7 +75,7 @@ size_t Tensor::get_raw_index(std::vector<size_t> index, Tensor& tensor) {
     size_t raw_index = 0;
     if (index.size() > tensor.shape.size()) return raw_index;
     for (size_t i = 0; i < index.size(); ++i) if (index[i] >= tensor.shape[i]) return 0; else raw_index += tensor.strides[i] * index[i];
-    return raw_index + tensor.offset;
+    return raw_index;
 }
 
 
@@ -82,10 +89,18 @@ Tensor& Tensor::operator=(const Tensor& other) {
     is_empty = other.is_empty;
     is_contigouse_ = other.is_contigouse_;
     return *this;
-
-
 }
 
+Tensor& Tensor::operator=(Tensor&& other) {
+    shape = other.shape;
+    strides = other.strides;
+    storage_ = std::move(other.storage_);
+    offset = other.offset;
+    dtype = other.dtype;
+    is_empty = other.is_empty;
+    is_contigouse_ = other.is_contigouse_;
+    return *this;
+}
 
 // Returns tensor at given index numpy like
 Tensor Tensor::operator()(std::vector<size_t> index) {
@@ -99,7 +114,7 @@ Tensor Tensor::operator()(std::vector<size_t> index) {
     else for (size_t i = index.size(); i < shape.size(); ++i) new_shape.push_back(shape[i]);
 
     Tensor new_tensor(new_shape, storage_);
-    new_tensor.offset += Tensor::get_raw_index(index, *this);
+    new_tensor.offset += Tensor::get_raw_index(index, *this) + offset;
     return new_tensor;
 }
 
@@ -166,7 +181,26 @@ Tensor Tensor::reshape(std::vector<size_t> new_shape) {
 }
 
 
+void Tensor::add(Tensor& other) {
+    if (size() != other.size()) {   
+        throw std::invalid_argument("Tensor sizes do not match: " + print_shape(shape) + "with " + print_shape(other.shape));
+    }
+    switch(dtype) {
+        case(DType::F32): {
+            auto i = this->begin<float>();
+            auto other_i = other.begin<float>();
 
+            while (i != this->end<float>()) {
+                // std::cout << &operator()({1,1,4}).item<float>() << " " << &*i << std::endl;
+                *i += *other_i;
+                ++i;
+                ++other_i;
+            }
+            break;
+            }
+        default:
+    }
+}
 
 Tensor Tensor::operator+(Tensor& other) {
     if (size() != other.size()) {   
@@ -299,6 +333,34 @@ bool Tensor::is_contigouse() {
     return is_contigouse_;
 }
 
+
+std::variant<float,int> Tensor::max() {
+    if (is_contigouse()) {
+        switch(dtype) {
+            default:
+            float* raw = get_raw<float>();
+            float max = -std::numeric_limits<float>::infinity();
+            for (int i =0; i < size(); ++i) if (*(raw + i) > max) max = *(raw + i);
+            return max;
+        }
+    } else {
+        switch (dtype)
+        {
+
+        default:
+            float max = -std::numeric_limits<float>::infinity();
+            for (auto i = begin<float>(); i != end<float>(); ++i) if (*i > max) max = *i;
+            return max;
+        }
+    } 
+}
+
+Tensor Tensor::T() {
+    std::vector<size_t> new_shape = shape;
+    std::reverse(new_shape.begin(), new_shape.end());
+    return reshape(new_shape);
+}
+
 // Calculated Tensor's mean, along all axies
 float Tensor::mean(Tensor& t) {
     float res = 0;
@@ -337,5 +399,70 @@ float Tensor::std(Tensor& t) {
     return res / t.size();
 }
 
+Tensor::~Tensor() {
+    // std::cerr << "Destroying tensor: " << this
+    //           << " | Storage: " << storage_.get()
+    //           << " | Owners: " << storage_.use_count()
+    //           << std::endl;
+}
+
+Tensor matmul_f32(Tensor& t1, Tensor& t2) {
+    auto t1_shape = t1.shape;
+    auto t2_shape = t2.shape;
+
+    size_t N = t1_shape[0];
+    size_t M = t2_shape[1];
+    size_t K = t2_shape[0];
+    // std::cout << print_shape(t1.shape) << " " << print_shape(t2.shape) << std::endl;
+    Tensor res({N, M});
+    float* a = t1.get_raw<float>();
+    float* b = t2.get_raw<float>();
+    float* c = res.get_raw<float>();
+    const size_t ROW_BLOCK = 4;
+    const size_t COL_BLOCK = 128;
+
+    for (size_t row_block_index = 0; row_block_index < N; row_block_index += ROW_BLOCK) {
+        for (size_t col_block_index = 0; col_block_index < M; col_block_index += COL_BLOCK) {
+            const size_t row_limit = std::min(N, row_block_index + ROW_BLOCK);
+            const size_t width = std::min(COL_BLOCK, M - col_block_index);
+
+            for (size_t k = 0; k < K; ++k) {
+                // Loading row of B for update multiple rows in C
+                float* b_row = b + k* M + col_block_index;
+                // std::cout << "b: " << k* M + col_block_index << " ";
+
+                for (size_t i = row_block_index; i < row_limit; ++i) {
+                    float* c_row = c + i*M + col_block_index;
+                    const float av = a[i * K + k];
+
+                    for (size_t j = 0; j < width; ++j) {
+                        c_row[j] += av * b_row[j];
+                        // std::cout << "i: " << av << ",j: " << b_row[j] << std::endl;
+                    }
+                }
+            }   
+        }
+    }
+    
+    return res;
+    
+}
+
+Tensor Tensor::matmul(Tensor& t1, Tensor& t2) {
+    if (t1.shape[1] != t2.shape[0]) {
+        std::cerr << "Tensor shape does not match" << std::endl;
+        return Tensor({});
+    }
+    if (t1.dtype != t2.dtype) {
+        std::cerr << "Tensors must be with compatible dtype" << std::endl;
+        return Tensor({});
+    }
+
+    switch(t1.dtype) {
+        default:
+            return matmul_f32(t1,t2);
+    }
+ 
+}
 
 

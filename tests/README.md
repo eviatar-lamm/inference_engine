@@ -13,6 +13,9 @@ views; assignment replaces metadata and shares storage. Cases also cover scalar
 and leading-zero empty copies, assignment from a const source or temporary,
 storage lifetime, reassignment, and self-assignment. Value checks inspect tensors
 by reference so an implicit deep copy cannot hide view/iterator errors.
+`get_raw<T>()` points to the tensor's first element, including its offset into
+shared storage. View pointer checks include that offset; the matmul reference
+uses the returned pointer directly without adding the offset again.
 
 Run only the new copy/assignment cases:
 
@@ -20,17 +23,60 @@ Run only the new copy/assignment cases:
 ctest --test-dir build-tests -R '^tensor\.(copy_|assign_)' --output-on-failure
 ```
 
+Run the dedicated move constructor and move assignment cases:
+
+```sh
+ctest --test-dir build-tests -R '^tensor\.move_' --output-on-failure
+```
+
+These check storage transfer without copying, shape/dtype/layout metadata,
+offset and stepped views with shared parent writes, storage lifetime, and empty
+tensors. Empty move cases check metadata only and never iterate or read values.
+Dense and empty move cases pass. The two view move cases pass their pointer
+checks but fail value checks because iteration applies the view offset twice:
+once through `get_raw()` and again through `get_raw_index()`.
+
 Use the sanitized build below
 with `-L tensor_smoke` to check memory safety too. All tensor cases have a ten-second
 timeout so broken iteration cannot hang the run.
 
-The 20 smoke cases pass in normal and ASan/UBSan builds. The full tensor suite
-has 33 cases with six reshape failures outside this smoke group, including a
-crash in `reshape_empty`.
+All slice tests use an inclusive start and exclusive stop: `Slice{0, 2}` selects
+indices zero and one. An omitted stop selects through the end. Explicit stops
+past the axis length are clipped. `slice_stop_exclusive` checks `[:2]`, `[0:4:2]`,
+and stops at or beyond the axis length; `stepped_slice_remainder` checks rounding
+up when the step does not divide the selected range. Copy, move, reshape, nested,
+and multi-axis fixtures use the same convention.
+
+The smoke group has 38 cases; the full tensor suite has 51 cases.
+`contiguous_slice` checks that full slices and consecutive full rows with a
+nonzero offset remain contiguous and share storage. `stepped_slice` checks that
+a slice with gaps remains noncontiguous.
 Empty tensors are checked by shape and size without iterating or reading values.
 Tests do not require exceptions;
 failed checks print a message and exit unsuccessfully. The smoke group is a basic
 functionality check, not full coverage of empty shapes or non-F32 copying.
+
+# Tensor matmul
+
+```sh
+cmake --build build-tests --target tensor_tests
+ctest --test-dir build-tests -R '^tensor\.matmul_' --output-on-failure
+```
+
+The ten cases cover contiguous F32 matrices only: square and rectangular products,
+single-row/column outputs, negative and fractional values, sizes crossing the
+four-row and 128-column block boundaries, and contiguous slices on either or both
+inputs. Slice cases use exclusive stops and nonzero offsets, including a nested
+slice. Each case compares against independent double-precision dot products with
+`atol=1e-5, rtol=1e-5`, checks result layout and independent storage, and verifies
+that input shapes and values are unchanged. There are no exception expectations,
+empty inputs, noncontiguous inputs, or broadcasting cases.
+
+For memory checks, build `tensor_tests` in the sanitized build below and use the
+same `-R '^tensor\.matmul_'` filter with `UBSAN_OPTIONS=halt_on_error=1`.
+
+All ten matmul cases pass in normal and ASan/UBSan builds with the current kernel
+and the reference using offset-adjusted `get_raw()` pointers directly.
 
 # Tensor reshape
 
@@ -48,7 +94,7 @@ empty shapes, and mismatched element counts. A flatten across gaps must preserve
 the logical elements. The mismatched-size case checks the current behavior of
 returning the original tensor.
 
-To detect undefined behavior, including division by zero for empty shapes:
+To check memory safety and undefined behavior:
 
 ```sh
 cmake -S . -B build-tests-sanitized -DBUILD_TESTING=ON \
@@ -58,12 +104,8 @@ UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build-tests-sanitized \
   -R '^tensor\.reshape_' --output-on-failure
 ```
 
-Current results: 5 pass and 6 fail in the normal build and with sanitizers
-stopping on errors. Both offset cases, stepped splitting, contiguity metadata,
-and flattening gapped rows fail. `reshape_empty` crashes in the latest normal
-run; sanitizers detect division by zero there. Empty-shape coverage checks
-metadata only, including in
-the `empty_tensor` and `copy_empty` tests.
+The empty reshape case expects rejection with the original shape and size. Empty-shape coverage
+checks metadata only, including in the `empty_tensor` and `copy_empty` tests.
 
 `include(CTest)` defaults `BUILD_TESTING` to `ON`. When enabled, the test
 executables join the default build. To keep them available but build only the

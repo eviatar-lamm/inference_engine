@@ -1,0 +1,265 @@
+Analysis of sampling inference (pid 119) every 1 millisecond
+Process:         inference [119]
+Path:            /Users/USER/Documents/*/inference
+Load Address:    0x100a98000
+Identifier:      inference
+Version:         ???
+Code Type:       ARM64
+Parent Process:  zsh [84379]
+Target Type:     live task
+
+Date/Time:       2026-12-08 13:41:44.156 +0200
+Launch Time:     2026-12-08 13:41:44.121 +0200
+OS Version:      macOS 26.6.2 (25G83)
+Report Version:  7
+Analysis Tool:   /usr/bin/sample
+
+Physical footprint:         704.9M
+Physical footprint (peak):  704.9M
+Idle exit:                  untracked
+----
+
+Call graph:
+    316 Thread_48055387: Main Thread
+    + 312 _dyld_start  (in dyld) + 0  [0x100bf89c0]
+    + 2 start  (in dyld) + 6904  [0x184a8048c]
+    + ! 2 dyld4::start(dyld4::KernelArgs*, void*, void*, unsigned long long)::$_1::operator()() const  (in dyld) + 320  [0x184a80b30]
+    + !   2 dyld4::prepare(dyld4::APIs&, mach_o::UnsafeHeader const*)  (in dyld) + 3996  [0x184a81ae8]
+    + !     2 dyld4::RuntimeState::notifyDebuggerLoad(std::span<dyld4::Loader const*, 18446744073709551615ul> const&)  (in dyld) + 528  [0x184a90c8c]
+    + !       2 dyld4::ExternallyViewableState::addImages(lsl::Allocator&, lsl::Allocator&, std::span<dyld4::ExternallyViewableState::ImageInfo, 18446744073709551615ul> const&)  (in dyld) + 1084  [0x184a9bc80]
+    + !         2 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyld) + 296  [0x184a9b524]
+    + !           2 dyld4::RemoteNotificationResponder::blockOnSynchronousEvent(unsigned int)  (in dyld) + 48  [0x184ae1c90]
+    + !             2 dyld4::RemoteNotificationResponder::sendMessage(int, unsigned int, mach_msg_header_t*)  (in dyld) + 244  [0x184ae1904]
+    + !               2 mach_msg_overwrite  (in dyld) + 244  [0x184afb18c]
+    + !                 2 mach_msg2_internal  (in dyld) + 76  [0x184afafe4]
+    + !                   2 mach_msg2_trap  (in dyld) + 8  [0x184a6172c]
+    + 1 start  (in dyld) + 4700  [0x100c13bf0]
+    + ! 1 dyld4::ExternallyViewableState::createMinimalInfo(lsl::Allocator&, unsigned long long, char const*, unsigned long long, char const*, DyldSharedCache const*)  (in dyld) + 2116  [0x100c2ec54]
+    + !   1 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyld) + 296  [0x100c2f524]
+    + !     1 dyld4::RemoteNotificationResponder::blockOnSynchronousEvent(unsigned int)  (in dyld) + 48  [0x100c75c90]
+    + !       1 dyld4::RemoteNotificationResponder::sendMessage(int, unsigned int, mach_msg_header_t*)  (in dyld) + 244  [0x100c75904]
+    + !         1 mach_msg_overwrite  (in dyld) + 244  [0x100c8f18c]
+    + !           1 mach_msg2_internal  (in dyld) + 76  [0x100c8efe4]
+    + !             1 mach_msg2_trap  (in dyld) + 8  [0x100bf572c]
+    + 1 start  (in dyld) + 4028  [0x184a7f950]
+    +   1 dyld4::ExternallyViewableState::createMinimalInfo(lsl::Allocator&, unsigned long long, char const*, unsigned long long, char const*, DyldSharedCache const*)  (in dyld) + 2116  [0x184a9ac54]
+    +     1 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyld) + 296  [0x184a9b524]
+    +       1 dyld4::RemoteNotificationResponder::blockOnSynchronousEvent(unsigned int)  (in dyld) + 48  [0x184ae1c90]
+    +         1 dyld4::RemoteNotificationResponder::sendMessage(int, unsigned int, mach_msg_header_t*)  (in dyld) + 244  [0x184ae1904]
+    +           1 mach_msg_overwrite  (in dyld) + 244  [0x184afb18c]
+    +             1 mach_msg2_internal  (in dyld) + 76  [0x184afafe4]
+    +               1 mach_msg2_trap  (in dyld) + 8  [0x184a6172c]
+    8138 Thread_48055387   DispatchQueue_1: com.apple.main-thread  (serial)
+      8138 start  (in dyld) + 6992  [0x184a804e4]
+        8138 main  (in inference) + 68  [0x100a98e94]
+          8106 InferenceModel::InferenceModel(std::basic_string<char>)  (in inference) + 124  [0x100ab37f0]
+          ! 8030 InferenceModel::from_safetensor(std::basic_string<char>)  (in inference) + 1668  [0x100ab3f28]
+          ! : 895 Tensor::Tensor(Tensor&)  (in inference) + 420  [0x100aaf3cc]
+          ! : | 452 _xzm_free  (in libsystem_malloc.dylib) + 28,0,...  [0x184c68134,0x184c68118,...]
+          ! : | 259 _free  (in libsystem_malloc.dylib) + 0,76,...  [0x184c77cd0,0x184c77d1c,...]
+          ! : | 125 DYLD-STUB$$free  (in libc++abi.dylib) + 12,0  [0x184e02bdc,0x184e02bd0]
+          ! : | 29 _xzm_free  (in libsystem_malloc.dylib) + 352  [0x184c68278]
+          ! : | + 21 __bzero  (in libsystem_platform.dylib) + 0,4  [0x184e55030,0x184e55034]
+          ! : | + 6 _platform_memset  (in libsystem_platform.dylib) + 180,188  [0x184e55144,0x184e5514c]
+          ! : | + 2 DYLD-STUB$$_platform_bzero  (in libsystem_malloc.dylib) + 12  [0x184c7f87c]
+          ! : | 22 DYLD-STUB$$operator delete(void*)  (in inference) + 4  [0x100ac6ac0]
+          ! : | 8 _xzm_free  (in libsystem_malloc.dylib) + 1048  [0x184c68530]
+          ! : |   8 mach_absolute_time  (in libsystem_kernel.dylib) + 108,16  [0x184e0810c,0x184e080b0]
+          ! : 884 Tensor::Tensor(Tensor&)  (in inference) + 392  [0x100aaf3b0]
+          ! : | 795 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x184e027e8]
+          ! : | + 276 _xzm_xzone_malloc_tiny  (in libsystem_malloc.dylib) + 12,420,...  [0x184c6cf48,0x184c6d0e0,...]
+          ! : | + 251 malloc_type_malloc  (in libsystem_malloc.dylib) + 16,44,...  [0x184c5b040,0x184c5b05c,...]
+          ! : | + 138 <deduplicated_symbol>  (in libsystem_malloc.dylib) + 0,112,...  [0x184c6715c,0x184c671cc,...]
+          ! : | + 95 _xzm_xzone_malloc  (in libsystem_malloc.dylib) + 8,24,...  [0x184c67958,0x184c67968,...]
+          ! : | + 35 DYLD-STUB$$malloc_type_malloc  (in libc++abi.dylib) + 12  [0x184e02c1c]
+          ! : | 63 operator new(unsigned long)  (in libc++abi.dylib) + 36,52  [0x184e027d8,0x184e027e8]
+          ! : | 26 DYLD-STUB$$operator new(unsigned long)  (in inference) + 4  [0x100ac6ad8]
+          ! : 867 Tensor::Tensor(Tensor&)  (in inference) + 512  [0x100aaf428]
+          ! : | 471 _xzm_free  (in libsystem_malloc.dylib) + 28,0,...  [0x184c68134,0x184c68118,...]
+          ! : | 225 _free  (in libsystem_malloc.dylib) + 0,36,...  [0x184c77cd0,0x184c77cf4,...]
+          ! : | 131 DYLD-STUB$$free  (in libc++abi.dylib) + 0,12  [0x184e02bd0,0x184e02bdc]
+          ! : | 21 DYLD-STUB$$operator delete(void*)  (in inference) + 4  [0x100ac6ac0]
+          ! : | 19 _xzm_free  (in libsystem_malloc.dylib) + 352  [0x184c68278]
+          ! : |   10 _platform_memset  (in libsystem_platform.dylib) + 180,208,...  [0x184e55144,0x184e55160,...]
+          ! : |   8 __bzero  (in libsystem_platform.dylib) + 0,4  [0x184e55030,0x184e55034]
+          ! : |   1 DYLD-STUB$$_platform_bzero  (in libsystem_malloc.dylib) + 12  [0x184c7f87c]
+          ! : 834 Tensor::Tensor(Tensor&)  (in inference) + 712  [0x100aaf4f0]
+          ! : | 467 _xzm_free  (in libsystem_malloc.dylib) + 28,0,...  [0x184c68134,0x184c68118,...]
+          ! : | 233 _free  (in libsystem_malloc.dylib) + 0,76,...  [0x184c77cd0,0x184c77d1c,...]
+          ! : | 107 DYLD-STUB$$free  (in libc++abi.dylib) + 12  [0x184e02bdc]
+          ! : | 16 _xzm_free  (in libsystem_malloc.dylib) + 352  [0x184c68278]
+          ! : | + 12 __bzero  (in libsystem_platform.dylib) + 0  [0x184e55030]
+          ! : | + 4 _platform_memset  (in libsystem_platform.dylib) + 180,208  [0x184e55144,0x184e55160]
+          ! : | 6 _xzm_free  (in libsystem_malloc.dylib) + 1048  [0x184c68530]
+          ! : | + 5 mach_absolute_time  (in libsystem_kernel.dylib) + 108,112  [0x184e0810c,0x184e08110]
+          ! : | + 1 DYLD-STUB$$mach_absolute_time  (in libsystem_malloc.dylib) + 12  [0x184c7fb9c]
+          ! : | 5 DYLD-STUB$$operator delete(void*)  (in inference) + 4  [0x100ac6ac0]
+          ! : 830 Tensor::Tensor(Tensor&)  (in inference) + 964  [0x100aaf5ec]
+          ! : | 448 _xzm_free  (in libsystem_malloc.dylib) + 28,996,...  [0x184c68134,0x184c684fc,...]
+          ! : | 233 _free  (in libsystem_malloc.dylib) + 0,76,...  [0x184c77cd0,0x184c77d1c,...]
+          ! : | 107 DYLD-STUB$$free  (in libc++abi.dylib) + 12  [0x184e02bdc]
+          ! : | 23 _xzm_free  (in libsystem_malloc.dylib) + 352  [0x184c68278]
+          ! : | + 10 __bzero  (in libsystem_platform.dylib) + 0  [0x184e55030]
+          ! : | + 9 _platform_memset  (in libsystem_platform.dylib) + 180  [0x184e55144]
+          ! : | + 4 DYLD-STUB$$_platform_bzero  (in libsystem_malloc.dylib) + 12  [0x184c7f87c]
+          ! : | 19 DYLD-STUB$$operator delete(void*)  (in inference) + 4,8  [0x100ac6ac0,0x100ac6ac4]
+          ! : 817 Tensor::Tensor(Tensor&)  (in inference) + 548  [0x100aaf44c]
+          ! : | 745 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x184e027e8]
+          ! : | + 274 _xzm_xzone_malloc_tiny  (in libsystem_malloc.dylib) + 168,256,...  [0x184c6cfe4,0x184c6d03c,...]
+          ! : | + 222 malloc_type_malloc  (in libsystem_malloc.dylib) + 16,44,...  [0x184c5b040,0x184c5b05c,...]
+          ! : | + 134 <deduplicated_symbol>  (in libsystem_malloc.dylib) + 0,112,...  [0x184c6715c,0x184c671cc,...]
+          ! : | + 78 _xzm_xzone_malloc  (in libsystem_malloc.dylib) + 8,24,...  [0x184c67958,0x184c67968,...]
+          ! : | + 37 DYLD-STUB$$malloc_type_malloc  (in libc++abi.dylib) + 12,0,...  [0x184e02c1c,0x184e02c10,...]
+          ! : | 62 operator new(unsigned long)  (in libc++abi.dylib) + 36,52  [0x184e027d8,0x184e027e8]
+          ! : | 10 DYLD-STUB$$operator new(unsigned long)  (in inference) + 4  [0x100ac6ad8]
+          ! : 817 Tensor::Tensor(Tensor&)  (in inference) + 904  [0x100aaf5b0]
+          ! : | 736 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x184e027e8]
+          ! : | + 274 _xzm_xzone_malloc_tiny  (in libsystem_malloc.dylib) + 164,276,...  [0x184c6cfe0,0x184c6d050,...]
+          ! : | + 229 malloc_type_malloc  (in libsystem_malloc.dylib) + 16,44,...  [0x184c5b040,0x184c5b05c,...]
+          ! : | + 115 <deduplicated_symbol>  (in libsystem_malloc.dylib) + 0,100,...  [0x184c6715c,0x184c671c0,...]
+          ! : | + 95 _xzm_xzone_malloc  (in libsystem_malloc.dylib) + 8,24,...  [0x184c67958,0x184c67968,...]
+          ! : | + 23 DYLD-STUB$$malloc_type_malloc  (in libc++abi.dylib) + 12  [0x184e02c1c]
+          ! : | 68 operator new(unsigned long)  (in libc++abi.dylib) + 36,52  [0x184e027d8,0x184e027e8]
+          ! : | 13 DYLD-STUB$$operator new(unsigned long)  (in inference) + 4,8  [0x100ac6ad8,0x100ac6adc]
+          ! : 793 Tensor::Tensor(Tensor&)  (in inference) + 364  [0x100aaf394]
+          ! : | 718 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x184e027e8]
+          ! : | + 268 _xzm_xzone_malloc_tiny  (in libsystem_malloc.dylib) + 420,256,...  [0x184c6d0e0,0x184c6d03c,...]
+          ! : | + 190 malloc_type_malloc  (in libsystem_malloc.dylib) + 16,44,...  [0x184c5b040,0x184c5b05c,...]
+          ! : | + 139 <deduplicated_symbol>  (in libsystem_malloc.dylib) + 0,112,...  [0x184c6715c,0x184c671cc,...]
+          ! : | + 102 _xzm_xzone_malloc  (in libsystem_malloc.dylib) + 8,24,...  [0x184c67958,0x184c67968,...]
+          ! : | + 19 DYLD-STUB$$malloc_type_malloc  (in libc++abi.dylib) + 12  [0x184e02c1c]
+          ! : | 59 operator new(unsigned long)  (in libc++abi.dylib) + 36,24,...  [0x184e027d8,0x184e027cc,...]
+          ! : | 16 DYLD-STUB$$operator new(unsigned long)  (in inference) + 4  [0x100ac6ad8]
+          ! : 341 Tensor::Tensor(Tensor&)  (in inference) + 796,764,...  [0x100aaf544,0x100aaf524,...]
+          ! : 194 Tensor::Tensor(Tensor&)  (in inference) + 412  [0x100aaf3c4]
+          ! : | 179 _platform_memmove  (in libsystem_platform.dylib) + 428,0,...  [0x184e5550c,0x184e55360,...]
+          ! : | 15 DYLD-STUB$$memcpy  (in inference) + 4  [0x100ac6b5c]
+          ! : 188 Tensor::Tensor(Tensor&)  (in inference) + 568  [0x100aaf460]
+          ! : | 165 _platform_memmove  (in libsystem_platform.dylib) + 428,0,...  [0x184e5550c,0x184e55360,...]
+          ! : | 23 DYLD-STUB$$memcpy  (in inference) + 4  [0x100ac6b5c]
+          ! : 142 Tensor::Tensor(Tensor&)  (in inference) + 924  [0x100aaf5c4]
+          ! : | 118 _platform_memmove  (in libsystem_platform.dylib) + 0,428,...  [0x184e55360,0x184e5550c,...]
+          ! : | 24 DYLD-STUB$$memcpy  (in inference) + 4  [0x100ac6b5c]
+          ! : 127 Tensor::Tensor(Tensor&)  (in inference) + 376  [0x100aaf3a0]
+          ! : | 72 _platform_memset  (in libsystem_platform.dylib) + 180,208,...  [0x184e55144,0x184e55160,...]
+          ! : | 31 __bzero  (in libsystem_platform.dylib) + 0  [0x184e55030]
+          ! : | 24 DYLD-STUB$$bzero  (in inference) + 4  [0x100ac6b38]
+          ! : 114 _xzm_free  (in libsystem_malloc.dylib) + 1568,1556,...  [0x184c68738,0x184c6872c,...]
+          ! : 85 Tensor::Tensor(Tensor&)  (in inference) + 452  [0x100aaf3ec]
+          ! : | 63 _platform_memcmp  (in libsystem_platform.dylib) + 128,0,...  [0x184e52f90,0x184e52f10,...]
+          ! : | 22 DYLD-STUB$$memcmp  (in inference) + 4  [0x100ac6b50]
+          ! : 78 operator new(unsigned long)  (in libc++abi.dylib) + 80  [0x184e02804]
+          ! : 24 Tensor::Tensor(Tensor&)  (in inference) + 120  [0x100aaf2a0]
+          ! :   23 Tensor::Tensor(std::vector<unsigned long>, DType)  (in inference) + 716  [0x100aaee64]
+          ! :   + 23 __bzero  (in libsystem_platform.dylib) + 64,68  [0x184e55070,0x184e55074]
+          ! :   1 Tensor::Tensor(std::vector<unsigned long>, DType)  (in inference) + 200  [0x100aaec60]
+          ! :     1 __bzero  (in libsystem_platform.dylib) + 0  [0x184e55030]
+          ! 75 InferenceModel::from_safetensor(std::basic_string<char>)  (in inference) + 1136  [0x100ab3d14]
+          ! : 66 SafeTensor::get_tensor(std::basic_string<char> const&)  (in inference) + 1368  [0x100a9af28]
+          ! : | 66 std::basic_istream<char>::read(char*, long)  (in libc++.1.dylib) + 136  [0x184d60e80]
+          ! : |   64 std::basic_streambuf<char>::xsgetn(char*, long)  (in libc++.1.dylib) + 156  [0x184d60ff0]
+          ! : |   + 64 std::basic_streambuf<char>::uflow()  (in libc++.1.dylib) + 48  [0x184d6105c]
+          ! : |   +   64 std::basic_filebuf<char>::underflow()  (in libc++.1.dylib) + 264  [0x184d91778]
+          ! : |   +     63 fread  (in libsystem_c.dylib) + 136  [0x184cedc5c]
+          ! : |   +     ! 62 __fread  (in libsystem_c.dylib) + 488  [0x184ce53a0]
+          ! : |   +     ! : 62 __srefill1  (in libsystem_c.dylib) + 36  [0x184ce50f0]
+          ! : |   +     ! :   62 _sread  (in libsystem_c.dylib) + 32  [0x184ce515c]
+          ! : |   +     ! :     62 __sread  (in libsystem_c.dylib) + 24  [0x184d07a08]
+          ! : |   +     ! :       62 __read_nocancel  (in libsystem_kernel.dylib) + 8  [0x184e09cac]
+          ! : |   +     ! 1 __fread  (in libsystem_c.dylib) + 264  [0x184ce52c0]
+          ! : |   +     !   1 __srefill0  (in libsystem_c.dylib) + 48  [0x184ce4884]
+          ! : |   +     !     1 pthread_once  (in libsystem_pthread.dylib) + 28  [0x184e47b08]
+          ! : |   +     1 fread  (in libsystem_c.dylib) + 148  [0x184cedc68]
+          ! : |   +       1 funlockfile  (in libsystem_c.dylib) + 40  [0x184ce93b4]
+          ! : |   +         1 pthread_mutex_unlock  (in libsystem_pthread.dylib) + 12  [0x184e46950]
+          ! : |   2 std::basic_streambuf<char>::xsgetn(char*, long)  (in libc++.1.dylib) + 104  [0x184d60fbc]
+          ! : |     2 _platform_memmove  (in libsystem_platform.dylib) + 180  [0x184e55414]
+          ! : 9 SafeTensor::get_tensor(std::basic_string<char> const&)  (in inference) + 1352  [0x100a9af18]
+          ! :   9 __bzero  (in libsystem_platform.dylib) + 64,68  [0x184e55070,0x184e55074]
+          ! 1 InferenceModel::from_safetensor(std::basic_string<char>)  (in inference) + 2484  [0x100ab4258]
+          !   1 _xzm_free_large_huge  (in libsystem_malloc.dylib) + 88  [0x184c719d4]
+          32 InferenceModel::InferenceModel(std::basic_string<char>)  (in inference) + 64  [0x100ab37b4]
+            11 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 4076  [0x100ab8b70]
+            : 5 std::__tree<std::__value_type<std::vector<std::basic_string<char>>, int>, std::__map_value_compare<std::vector<std::basic_string<char>>, std::pair<std::vector<std::basic_string<char>> const, int>>>::__find_equal[abi:nqe220106]<std::vector<std::basic_string<char>>>(std::vector<std::basic_string<char>> const&)  (in inference) + 84,248,...  [0x100abb6fc,0x100abb7a0,...]
+            : 3 std::__tree<std::__value_type<std::vector<std::basic_string<char>>, int>, std::__map_value_compare<std::vector<std::basic_string<char>>, std::pair<std::vector<std::basic_string<char>> const, int>>>::__find_equal[abi:nqe220106]<std::vector<std::basic_string<char>>>(std::vector<std::basic_string<char>> const&)  (in inference) + 204  [0x100abb774]
+            : | 2 _platform_memcmp  (in libsystem_platform.dylib) + 272  [0x184e53020]
+            : | 1 DYLD-STUB$$memcmp  (in inference) + 4  [0x100ac6b50]
+            : 3 std::__tree<std::__value_type<std::vector<std::basic_string<char>>, int>, std::__map_value_compare<std::vector<std::basic_string<char>>, std::pair<std::vector<std::basic_string<char>> const, int>>>::__find_equal[abi:nqe220106]<std::vector<std::basic_string<char>>>(std::vector<std::basic_string<char>> const&)  (in inference) + 332  [0x100abb7f4]
+            :   2 _platform_memcmp  (in libsystem_platform.dylib) + 140,176  [0x184e52f9c,0x184e52fc0]
+            :   1 DYLD-STUB$$memcmp  (in inference) + 4  [0x100ac6b50]
+            8 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 4824  [0x100ab8e5c]
+            : 8 nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>::parse<std::basic_string<char>>(std::basic_string<char>&&, std::function<bool (int, nlohmann::json_abi_v3_12_0::detail::parse_event_t, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>&)>, bool, bool, bool)  (in inference) + 180  [0x100ab4e74]
+            :   8 nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>::parse_impl<nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>>(nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>&&, std::function<bool (int, nlohmann::json_abi_v3_12_0::detail::parse_event_t, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>&)>, bool, bool, bool)  (in inference) + 172  [0x100a9c848]
+            :     8 nlohmann::json_abi_v3_12_0::detail::parser<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>::parse(bool, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>&)  (in inference) + 168  [0x100a9cc10]
+            :       7 nlohmann::json_abi_v3_12_0::detail::parser<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>::sax_parse_internal<nlohmann::json_abi_v3_12_0::detail::json_sax_dom_parser<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, true, nlohmann::json_abi_v3_12_0::detail::lexer<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>>>(nlohmann::json_abi_v3_12_0::detail::json_sax_dom_parser<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, true, nlohmann::json_abi_v3_12_0::detail::lexer<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>>*)  (in inference) + 1972  [0x100aaac0c]
+            :       | 4 std::__try_key_extraction_impl[abi:nqe220106]<std::basic_string<char>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::basic_string<char> const&, std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>, 0>(std::__priority_tag<1ul>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::basic_string<char> const&, std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)  (in inference) + 124  [0x100aacaf8]
+            :       | + 3 _platform_memcmp  (in libsystem_platform.dylib) + 148,168,...  [0x184e52fa4,0x184e52fb8,...]
+            :       | + 1 DYLD-STUB$$memcmp  (in inference) + 4  [0x100ac6b50]
+            :       | 2 std::__try_key_extraction_impl[abi:nqe220106]<std::basic_string<char>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::basic_string<char> const&, std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>, 0>(std::__priority_tag<1ul>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::basic_string<char> const&, std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)  (in inference) + 188  [0x100aacb38]
+            :       | + 2 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x184e027e8]
+            :       | +   1 <deduplicated_symbol>  (in libsystem_malloc.dylib) + 112  [0x184c671cc]
+            :       | +   1 _xzm_xzone_malloc  (in libsystem_malloc.dylib) + 8  [0x184c67958]
+            :       | 1 std::__try_key_extraction_impl[abi:nqe220106]<std::basic_string<char>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::basic_string<char> const&, std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>, 0>(std::__priority_tag<1ul>, std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::basic_string<char> const&, std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::pair<std::__tree_iterator<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__tree_node<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, void*>*, long>, bool> std::__tree<std::__value_type<std::basic_string<char>, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>, std::__map_value_compare<std::basic_string<char>, std::pair<std::basic_string<char> const, nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>>>>::__emplace_unique[abi:nqe220106]<std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>, std::tuple<>>(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)::'lambda'(std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&), std::piecewise_construct_t const&, std::tuple<std::basic_string<char>&&>&&, std::tuple<>&&)  (in inference) + 68  [0x100aacac0]
+            :       1 nlohmann::json_abi_v3_12_0::detail::parser<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>::sax_parse_internal<nlohmann::json_abi_v3_12_0::detail::json_sax_dom_parser<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, true, nlohmann::json_abi_v3_12_0::detail::lexer<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>>>(nlohmann::json_abi_v3_12_0::detail::json_sax_dom_parser<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, true, nlohmann::json_abi_v3_12_0::detail::lexer<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>>*)  (in inference) + 2212  [0x100aaacfc]
+            :         1 nlohmann::json_abi_v3_12_0::detail::lexer<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>::scan_after_whitespace()  (in inference) + 104  [0x100a9d178]
+            :           1 nlohmann::json_abi_v3_12_0::detail::lexer<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>::scan_after_whitespace()  (in inference) + 104  [0x100a9d178]
+            :             1 nlohmann::json_abi_v3_12_0::detail::lexer<nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>, nlohmann::json_abi_v3_12_0::detail::iterator_input_adapter<char const*, char const*>, false>::scan_number_bulk_contiguous()  (in inference) + 72  [0x100a9eeac]
+            6 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 5772  [0x100ab9210]
+            : 5 _platform_memcmp  (in libsystem_platform.dylib) + 272,152,...  [0x184e53020,0x184e52fa8,...]
+            : 1 DYLD-STUB$$memcmp  (in inference) + 4  [0x100ac6b50]
+            2 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 4632  [0x100ab8d9c]
+            : 1 std::basic_ostream<char>::operator<<(std::basic_streambuf<char>*)  (in libc++.1.dylib) + 176  [0x184d88c7c]
+            : 1 std::ostreambuf_iterator<char>::operator=[abi:nqe210106](char)  (in libc++.1.dylib) + 116  [0x184d88e88]
+            1 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 136  [0x100ab7c0c]
+            : 1 DYLD-STUB$$operator new(unsigned long)  (in inference) + 0  [0x100ac6ad4]
+            1 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 1620  [0x100ab81d8]
+            : 1 _platform_memchr  (in libsystem_platform.dylib) + 76  [0x184e52e4c]
+            1 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 3884  [0x100ab8ab0]
+            : 1 operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x184e027e8]
+            :   1 _xzm_xzone_malloc_freelist_outlined  (in libsystem_malloc.dylib) + 756  [0x184c6e994]
+            1 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 4300  [0x100ab8c50]
+            : 1 std::__tree_balance_after_insert[abi:nqe220106]<std::__tree_node_base<void*>*>(std::__tree_node_base<void*>*, std::__tree_node_base<void*>*)  (in inference) + 64  [0x100aa6860]
+            1 Tokenizer::Tokenizer(std::basic_string<char> const&)  (in inference) + 6428  [0x100ab94a0]
+              1 nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>::json_value::destroy_owned(nlohmann::json_abi_v3_12_0::detail::value_t)  (in inference) + 76  [0x100a99138]
+                1 nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>::json_value::destroy_bounded(nlohmann::json_abi_v3_12_0::basic_json<std::map, std::vector, std::basic_string<char>, bool, long long, unsigned long long, double, std::allocator, nlohmann::json_abi_v3_12_0::adl_serializer, std::vector<unsigned char>, void>::data&, unsigned long)  (in inference) + 244  [0x100a992e4]
+
+Total number in stack (recursive counted multiple, when >=5):
+        8       __bzero  (in libsystem_platform.dylib) + 0  [0x184e55030]
+        6       operator new(unsigned long)  (in libc++abi.dylib) + 52  [0x184e027e8]
+        5       <deduplicated_symbol>  (in libsystem_malloc.dylib) + 0  [0x184c6715c]
+        5       DYLD-STUB$$memcmp  (in inference) + 0  [0x100ac6b4c]
+        5       DYLD-STUB$$operator new(unsigned long)  (in inference) + 0  [0x100ac6ad4]
+        5       _platform_memcmp  (in libsystem_platform.dylib) + 0  [0x184e52f10]
+        5       _platform_memset  (in libsystem_platform.dylib) + 0  [0x184e55090]
+        5       _xzm_free  (in libsystem_malloc.dylib) + 0  [0x184c68118]
+        5       _xzm_xzone_malloc  (in libsystem_malloc.dylib) + 0  [0x184c67950]
+        5       operator new(unsigned long)  (in libc++abi.dylib) + 0  [0x184e027b4]
+
+Sort by top of stack, same collapsed (when >= 5):
+        _xzm_free  (in libsystem_malloc.dylib)        1952
+        _xzm_xzone_malloc_tiny  (in libsystem_malloc.dylib)        1092
+        _free  (in libsystem_malloc.dylib)        950
+        malloc_type_malloc  (in libsystem_malloc.dylib)        892
+        <deduplicated_symbol>  (in libsystem_malloc.dylib)        527
+        DYLD-STUB$$free  (in libc++abi.dylib)        470
+        _platform_memmove  (in libsystem_platform.dylib)        464
+        _xzm_xzone_malloc  (in libsystem_malloc.dylib)        371
+        Tensor::Tensor(Tensor&)  (in inference)        341
+        operator new(unsigned long)  (in libc++abi.dylib)        330
+        _dyld_start  (in dyld)        312
+        __bzero  (in libsystem_platform.dylib)        115
+        DYLD-STUB$$malloc_type_malloc  (in libc++abi.dylib)        114
+        _platform_memset  (in libsystem_platform.dylib)        101
+        _platform_memcmp  (in libsystem_platform.dylib)        75
+        DYLD-STUB$$operator delete(void*)  (in inference)        67
+        DYLD-STUB$$operator new(unsigned long)  (in inference)        66
+        DYLD-STUB$$memcpy  (in inference)        62
+        __read_nocancel  (in libsystem_kernel.dylib)        62
+        DYLD-STUB$$memcmp  (in inference)        26
+        DYLD-STUB$$bzero  (in inference)        24
+        mach_absolute_time  (in libsystem_kernel.dylib)        13
+        DYLD-STUB$$_platform_bzero  (in libsystem_malloc.dylib)        7
+        std::__tree<std::__value_type<std::vector<std::basic_string<char>>, int>, std::__map_value_compare<std::vector<std::basic_string<char>>, std::pair<std::vector<std::basic_string<char>> const, int>>>::__find_equal[abi:nqe220106]<std::vector<std::basic_string<char>>>(std::vector<std::basic_string<char>> const&)  (in inference)        5
+
+Binary images description not available
+
