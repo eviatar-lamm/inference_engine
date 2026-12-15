@@ -48,17 +48,30 @@ int main () {
     const std::string MODEL_PATH = "./models/gpt2/";
     const std::string TOKENSIZER_PATH = "./models/gpt2/";
 
-    // InferenceModel model(MODEL_PATH);
-
+    InferenceModel model(MODEL_PATH);
+    SafeTensor loader(MODEL_PATH + "model.safetensors");
     // model.list_items();
     
     // model.predict("Hello, How are you? What is the capital of france?");
-    auto source = Tensor({3, 4});
-    auto view = source[Slice{1, 3}, Slice{1, 4, 2}];
-    Tensor target({1});
-    target = view;
-    target({0,0}).item<float>() = 1;
-    std::cout << view({0,0}).get_raw<float>() << " " << &source({1,1}).item<float>() << " " << view.offset;
+    
+
+    Tensor x({10,768});
+    x = x  + (-1);
+
+    Tensor attn = loader.get_tensor("h.0.attn.c_attn.weight");
+    Tensor bias = loader.get_tensor("h.0.attn.c_attn.bias");
+    QKV qkv = model.project_qkv(x, attn, bias);
+
+
+    casual_attention(qkv.Q, qkv.K, qkv.V);
+    // std::cout << Tensor::matmul(Q, K);
+    // std::cout << print_shape(t2.shape);
+    // Tensor scores = Tensor::matmul(qkv.Q({0}), qkv.K.transpose({0,2,1})({0})) / std::sqrt(64);
+    
+    // std::cout << Tensor::matmul(scores, qkv.V({0}));
+    std::cout << qkv.Q({2,0});
+
+    
     return 0;
 }
 

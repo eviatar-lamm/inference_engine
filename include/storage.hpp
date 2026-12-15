@@ -22,6 +22,11 @@ class Storage {
             return reinterpret_cast<T*>(data_.get());
         }
 
+        template <typename T>
+        const T* get_raw() const {
+            return reinterpret_cast<const T*>(data_.get());
+        }
+
         size_t size() {
             return size_ ;
         }

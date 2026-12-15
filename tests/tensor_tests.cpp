@@ -283,13 +283,65 @@ void reshape_mismatched_size() {
     check_values(tensor, {1, 2, 3, 4, 5, 6});
 }
 
-// Copy construction owns a dense copy; assignment aliases the source storage.
+// Construction and assignment share storage; copy() explicitly makes a dense copy.
+void shallow_copy_dense() {
+    auto source = make_tensor({2, 2}, {1, 2, 3, 4});
+    const Tensor& const_source = source;
+    Tensor copy(const_source);
+    check(copy.get_raw<float>() == source.get_raw<float>(), "default copy must share storage");
+    check(copy.shape == source.shape && copy.strides == source.strides, "default copy must retain layout");
+    check(copy.dtype == source.dtype && copy.offset == source.offset, "default copy must retain dtype and offset");
+    check(copy.is_contigouse() && !copy.is_empty, "default copy must retain contiguity and empty flag");
+    source({0, 0}).item<float>() = 99;
+    check_values(copy, {99, 2, 3, 4});
+    copy({1, 1}).item<float>() = -4;
+    check_values(source, {99, 2, 3, -4});
+    copy.shape = {4};
+    copy.strides = {1};
+    check(source.shape == std::vector<std::size_t>{2, 2} && source.strides == std::vector<std::size_t>{2, 1},
+          "shallow copies must have independent metadata");
+}
+
+void shallow_copy_view() {
+    auto parent = make_tensor({3, 4}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+    auto view = parent[Slice{1, 3}, Slice{1, 4, 2}];
+    Tensor copy = view;
+    check(copy.get_raw<float>() == view.get_raw<float>(), "default view copy must retain the same origin in storage");
+    check(copy.shape == view.shape && copy.strides == view.strides, "default view copy must retain shape and strides");
+    check(copy.offset == 5 && !copy.is_contigouse(), "default view copy must retain offset and noncontiguity");
+    check_values(copy, {6, 8, 10, 12});
+    *copy.begin<float>() = 99;
+    check(parent({1, 1}).item<float>() == 99, "shallow view copy writes must reach the parent");
+    parent({2, 3}).item<float>() = -12;
+    check_values(copy, {99, 8, 10, -12});
+}
+
+void shallow_copy_scalar() {
+    auto source = make_tensor({}, {7});
+    Tensor copy(source);
+    check(copy.shape.empty() && copy.size() == 1, "default scalar copy must retain rank-zero shape");
+    check(copy.get_raw<float>() == source.get_raw<float>(), "default scalar copy must share storage");
+    copy.item<float>() = 99;
+    check(source.item<float>() == 99, "shallow scalar copy writes must reach the source");
+}
+
+void shallow_copy_empty() {
+    Tensor source({2, 0, 3});
+    Tensor copy(source);
+    check(copy.is_empty && copy.size() == 0, "default empty copy must retain emptiness");
+    check(copy.shape == source.shape && copy.strides == source.strides, "default empty copy must retain layout");
+    check(copy.offset == source.offset && copy.dtype == source.dtype, "default empty copy must retain offset and dtype");
+}
+
 void copy_dense() {
     auto source = make_tensor({2, 2}, {1, 2, 3, 4});
-    Tensor copy(source);
+    const Tensor& const_source = source;
+    auto copy = const_source.copy();
     check(copy.shape == source.shape && copy.strides == source.strides, "copy must retain dense layout");
     check(copy.dtype == source.dtype, "copy must retain dtype");
     check(copy.get_raw<float>() != source.get_raw<float>(), "copy must own independent storage");
+    check_values(source, {1, 2, 3, 4});
+    check_values(copy, {1, 2, 3, 4});
     source({0, 0}).item<float>() = 99;
     check_values(copy, {1, 2, 3, 4});
     copy({1, 1}).item<float>() = -4;
@@ -299,11 +351,14 @@ void copy_dense() {
 void copy_view() {
     auto source = make_tensor({3, 4}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
     auto view = source[Slice{1, 3}, Slice{1, 4, 2}];
-    Tensor copy(view);
+    auto copy = view.copy();
     check(copy.shape == std::vector<std::size_t>{2, 2}, "copy must retain view shape");
     check(copy.offset == 0, "copy must reset the view offset");
     check(copy.strides == std::vector<std::size_t>{2, 1}, "copy must have dense strides");
     check(copy.is_contigouse(), "copy of a stepped view must be contiguous");
+    check(copy.get_raw<float>() != view.get_raw<float>(), "explicit view copy must own independent storage");
+    check_values(view, {6, 8, 10, 12});
+    check_values(copy, {6, 8, 10, 12});
     source({1, 1}).item<float>() = 99;
     check_values(copy, {6, 8, 10, 12});
     copy({1, 1}).item<float>() = -12;
@@ -312,16 +367,31 @@ void copy_view() {
 
 void copy_scalar() {
     auto source = make_tensor({}, {7});
-    Tensor copy(source);
+    auto copy = source.copy();
     check(copy.shape.empty() && copy.size() == 1, "copy must retain rank-zero shape");
+    check(copy.get_raw<float>() != source.get_raw<float>(), "explicit scalar copy must own independent storage");
+    check(source.item<float>() == 7, "explicit copy must not modify the source scalar");
     source.item<float>() = 99;
     check_values(copy, {7});
 }
 
 void copy_empty() {
     Tensor source({0, 3});
-    Tensor copy(source);
-    check(copy.shape == source.shape && copy.size() == 0, "copy must retain empty shape");
+    auto copy = source.copy();
+    check(copy.is_empty && copy.shape == source.shape && copy.size() == 0, "explicit copy must retain empty shape and flag");
+}
+
+void copy_transpose() {
+    auto parent = make_tensor({2, 3}, {1, 2, 3, 4, 5, 6});
+    auto view = parent.transpose({1, 0});
+    auto copy = view.copy();
+    check(copy.shape == std::vector<std::size_t>{3, 2}, "explicit transpose copy must retain logical shape");
+    check(copy.is_contigouse() && copy.strides == std::vector<std::size_t>{2, 1}, "explicit transpose copy must be dense");
+    check(copy.offset == 0 && copy.get_raw<float>() != view.get_raw<float>(), "explicit transpose copy must own fresh storage");
+    check_values(parent, {1, 2, 3, 4, 5, 6});
+    check_values(copy, {1, 4, 2, 5, 3, 6});
+    copy({2, 1}).item<float>() = 99;
+    check(parent({1, 2}).item<float>() == 6, "explicit transpose copy writes must not reach the parent");
 }
 
 void assign_dense() {
@@ -450,17 +520,121 @@ void move_assign_empty() {
     check(target.shape == shape && target.strides == strides, "move assignment of an empty tensor must replace layout");
 }
 
+void transpose_matrix() {
+    auto source = make_tensor({2, 3}, {1, 2, 3, 4, 5, 6});
+    auto result = source.transpose({1, 0});
+    check(result.shape == std::vector<std::size_t>{3, 2}, "matrix transpose must swap shape axes");
+    check(result.strides == std::vector<std::size_t>{1, 3}, "matrix transpose must swap strides");
+    check(result.offset == 0 && result.dtype == source.dtype, "transpose must retain offset and dtype");
+    check(result.get_raw<float>() == source.get_raw<float>(), "transpose must share storage");
+    check_values(result, {1, 4, 2, 5, 3, 6});
+    check(source.shape == std::vector<std::size_t>{2, 3} && source.strides == std::vector<std::size_t>{3, 1},
+          "transpose must not alter source layout");
+    check_values(source, {1, 2, 3, 4, 5, 6});
+}
+
+void transpose_square() {
+    auto source = make_tensor({2, 2}, {1, 2, 3, 4});
+    auto result = source.transpose({1, 0});
+    check_values(result, {1, 3, 2, 4});
+    result({1, 0}).item<float>() = 99;
+    check_values(source, {1, 99, 3, 4});
+    source({1, 0}).item<float>() = -3;
+    check_values(result, {1, -3, 99, 4});
+}
+
+void transpose_heads() {
+    auto source = make_tensor({3, 2, 2}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+    auto result = source.transpose({1, 0, 2});
+    check(result.shape == std::vector<std::size_t>{2, 3, 2}, "token/head transpose must produce [heads, tokens, head_dim]");
+    check(result.strides == std::vector<std::size_t>{2, 4, 1}, "token/head transpose must permute strides");
+    check_values(result, {1, 2, 5, 6, 9, 10, 3, 4, 7, 8, 11, 12});
+}
+
+void transpose_cycle() {
+    auto source = make_tensor({2, 3, 4}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+                                         13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24});
+    auto result = source.transpose({2, 0, 1});
+    check(result.shape == std::vector<std::size_t>{4, 2, 3}, "three-axis cycle must permute shape in the given order");
+    check(result.strides == std::vector<std::size_t>{1, 12, 4}, "three-axis cycle must permute strides in the given order");
+    check_values(result, {1, 5, 9, 13, 17, 21, 2, 6, 10, 14, 18, 22,
+                          3, 7, 11, 15, 19, 23, 4, 8, 12, 16, 20, 24});
+}
+
+void transpose_identity() {
+    auto source = make_tensor({2, 3}, {1, 2, 3, 4, 5, 6});
+    auto result = source.transpose({0, 1});
+    check(result.shape == source.shape && result.strides == source.strides, "identity transpose must retain layout");
+    check(result.is_contigouse(), "identity transpose of a dense tensor must remain contiguous");
+    check(result.get_raw<float>() == source.get_raw<float>(), "identity transpose must share storage");
+    check_values(result, {1, 2, 3, 4, 5, 6});
+}
+
+void transpose_inverse() {
+    auto source = make_tensor({2, 3, 2}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+    auto permuted = source.transpose({2, 0, 1});
+    auto restored = permuted.transpose({1, 2, 0});
+    check(restored.shape == source.shape && restored.strides == source.strides, "inverse permutation must restore layout");
+    check(restored.is_contigouse(), "restoring dense layout must restore contiguity");
+    check(restored.get_raw<float>() == source.get_raw<float>(), "inverse transpose must retain storage");
+    check_values(restored, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+}
+
+void transpose_offset_slice() {
+    auto parent = make_tensor({4, 3}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+    auto slice = parent[Slice{1, 3}];
+    auto result = slice.transpose({1, 0});
+    check(result.shape == std::vector<std::size_t>{3, 2}, "offset slice transpose must swap shape axes");
+    check(result.strides == std::vector<std::size_t>{1, 3}, "offset slice transpose must swap strides");
+    check(result.offset == 3 && result.get_raw<float>() == parent.get_raw<float>() + 3, "transpose must retain slice origin");
+    check_values(result, {4, 7, 5, 8, 6, 9});
+    result({1, 0}).item<float>() = 99;
+    check(parent({1, 1}).item<float>() == 99, "transposed slice writes must reach the correct parent element");
+}
+
+void transpose_stepped_slice() {
+    auto parent = make_tensor({3, 4}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+    auto slice = parent[Slice{}, Slice{0, 4, 2}];
+    auto result = slice.transpose({1, 0});
+    check(result.shape == std::vector<std::size_t>{2, 3}, "stepped slice transpose must swap shape axes");
+    check(result.strides == std::vector<std::size_t>{2, 4}, "transpose must retain gaps in the permuted strides");
+    check(!result.is_contigouse(), "transposing a gapped slice must remain noncontiguous");
+    check_values(result, {1, 5, 9, 3, 7, 11});
+    result({1, 2}).item<float>() = 99;
+    check(parent({2, 2}).item<float>() == 99, "transposed stepped slice writes must reach the correct parent element");
+}
+
+void transpose_contiguity() {
+    auto source = make_tensor({2, 2}, {1, 2, 3, 4});
+    auto result = source.transpose({1, 0});
+    check(!result.is_contigouse(), "swapping two nonsingleton dense axes must produce a noncontiguous view");
+    auto restored = result.transpose({1, 0});
+    check(restored.is_contigouse(), "transposing back must restore contiguity");
+}
+
+std::vector<float> matrix_values(const Tensor& tensor) {
+    std::vector<float> values;
+    values.reserve(tensor.size());
+    const auto* data = tensor.get_raw<float>();
+    for (std::size_t i = 0; i < tensor.shape[0]; ++i) {
+        for (std::size_t j = 0; j < tensor.shape[1]; ++j) {
+            values.push_back(data[i * tensor.strides[0] + j * tensor.strides[1]]);
+        }
+    }
+    return values;
+}
+
 void check_matmul(Tensor& left, Tensor& right) {
     check(left.shape.size() == 2 && right.shape.size() == 2, "matmul fixtures must be matrices");
-    check(left.is_contigouse() && right.is_contigouse(), "matmul fixtures must be contiguous");
     const auto left_shape = left.shape;
     const auto right_shape = right.shape;
+    const auto left_strides = left.strides;
+    const auto right_strides = right.strides;
+    const auto left_offset = left.offset, right_offset = right.offset;
     const auto rows = left_shape[0], inner = left_shape[1], cols = right_shape[1];
     check(inner == right_shape[0], "matmul fixtures must have compatible dimensions");
-    const auto* left_data = left.get_raw<float>();
-    const auto* right_data = right.get_raw<float>();
-    const std::vector<float> a(left_data, left_data + left.size());
-    const std::vector<float> b(right_data, right_data + right.size());
+    const auto a = matrix_values(left);
+    const auto b = matrix_values(right);
 
     auto result = Tensor::matmul(left, right);
     check(!result.is_empty && result.shape == std::vector<std::size_t>{rows, cols}, "matmul must produce shape [rows, cols]");
@@ -480,8 +654,9 @@ void check_matmul(Tensor& left, Tensor& right) {
         }
     }
     check(left.shape == left_shape && right.shape == right_shape, "matmul must preserve input shapes");
-    check(std::equal(a.begin(), a.end(), left_data) && std::equal(b.begin(), b.end(), right_data),
-          "matmul must preserve input values");
+    check(left.strides == left_strides && right.strides == right_strides &&
+          left.offset == left_offset && right.offset == right_offset, "matmul must preserve input strides and offsets");
+    check(matrix_values(left) == a && matrix_values(right) == b, "matmul must preserve input values");
 }
 
 void matmul_square() {
@@ -555,12 +730,81 @@ void matmul_both_slices() {
     check_matmul(left, right);
 }
 
+void matmul_noncontiguous_left_transpose() {
+    auto parent = make_tensor({3, 2}, {1, 2, 3, 4, 5, 6});
+    auto left = parent.T();
+    auto right = make_tensor({3, 2}, {7, -2, 0, 3, 1, 4});
+    check(!left.is_contigouse(), "left-transpose fixture must be noncontiguous");
+    check_matmul(left, right);
+}
+
+void matmul_noncontiguous_right_transpose() {
+    auto left = make_tensor({2, 3}, {1, 2, 3, 4, 5, 6});
+    auto keys = make_tensor({2, 3}, {1, -1, 2, 0, 3, 4});
+    auto right = keys.T();
+    check(!right.is_contigouse(), "right-transpose fixture must be noncontiguous");
+    check_matmul(left, right);
+}
+
+void matmul_noncontiguous_both_transposed() {
+    auto left_parent = make_tensor({3, 2}, {1, 2, 3, 4, 5, 6});
+    auto right_parent = make_tensor({2, 3}, {7, -2, 0, 3, 1, 4});
+    auto left = left_parent.T();
+    auto right = right_parent.T();
+    check(!left.is_contigouse() && !right.is_contigouse(), "both-transposed fixtures must be noncontiguous");
+    check_matmul(left, right);
+}
+
+void matmul_noncontiguous_left_slice() {
+    auto parent = make_tensor({4, 5}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                                       11, 12, 13, 14, 15, 16, 17, 18, 19, 20});
+    auto left = parent[Slice{1, 4, 2}, Slice{1, 5, 2}];
+    auto right = make_tensor({2, 2}, {1, 2, 3, 4});
+    check(!left.is_contigouse() && left.offset == 6, "left slice must be noncontiguous with a nonzero offset");
+    check(left.shape == std::vector<std::size_t>{2, 2}, "left slice must select a 2x2 matrix");
+    check_matmul(left, right);
+}
+
+void matmul_noncontiguous_right_slice() {
+    auto left = make_tensor({2, 2}, {1, 2, 3, 4});
+    auto parent = make_tensor({5, 4}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+                                       11, 12, 13, 14, 15, 16, 17, 18, 19, 20});
+    auto right = parent[Slice{1, 5, 2}, Slice{1, 4, 2}];
+    check(!right.is_contigouse() && right.offset == 5, "right slice must be noncontiguous with a nonzero offset");
+    check(right.shape == std::vector<std::size_t>{2, 2}, "right slice must select a 2x2 matrix");
+    check_matmul(left, right);
+}
+
+void matmul_noncontiguous_both_slices() {
+    auto left_parent = make_tensor({4, 3}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+    auto right_parent = make_tensor({3, 4}, {1, -1, 2, 0, 3, 4, -2, 1, 2, 5, 1, -3});
+    auto left = left_parent[Slice{0, 4, 2}];
+    auto right = right_parent[Slice{}, Slice{0, 4, 2}];
+    check(!left.is_contigouse() && !right.is_contigouse(), "both-sliced fixtures must be noncontiguous");
+    check_matmul(left, right);
+}
+
 struct Test {
     std::string_view name;
     void (*run)();
 };
 
 constexpr Test tests[] = {
+    {"matmul_noncontiguous_left_transpose", matmul_noncontiguous_left_transpose},
+    {"matmul_noncontiguous_right_transpose", matmul_noncontiguous_right_transpose},
+    {"matmul_noncontiguous_both_transposed", matmul_noncontiguous_both_transposed},
+    {"matmul_noncontiguous_left_slice", matmul_noncontiguous_left_slice},
+    {"matmul_noncontiguous_right_slice", matmul_noncontiguous_right_slice},
+    {"matmul_noncontiguous_both_slices", matmul_noncontiguous_both_slices},
+    {"transpose_matrix", transpose_matrix},
+    {"transpose_square", transpose_square},
+    {"transpose_heads", transpose_heads},
+    {"transpose_cycle", transpose_cycle},
+    {"transpose_identity", transpose_identity},
+    {"transpose_inverse", transpose_inverse},
+    {"transpose_offset_slice", transpose_offset_slice},
+    {"transpose_stepped_slice", transpose_stepped_slice},
+    {"transpose_contiguity", transpose_contiguity},
     {"matmul_square", matmul_square},
     {"matmul_rectangular_wide", matmul_rectangular_wide},
     {"matmul_rectangular_narrow", matmul_rectangular_narrow},
@@ -577,6 +821,11 @@ constexpr Test tests[] = {
     {"move_assign_dense", move_assign_dense},
     {"move_assign_view", move_assign_view},
     {"move_assign_empty", move_assign_empty},
+    {"shallow_copy_dense", shallow_copy_dense},
+    {"shallow_copy_view", shallow_copy_view},
+    {"shallow_copy_scalar", shallow_copy_scalar},
+    {"shallow_copy_empty", shallow_copy_empty},
+    {"copy_transpose", copy_transpose},
     {"copy_dense", copy_dense},
     {"copy_view", copy_view},
     {"copy_scalar", copy_scalar},

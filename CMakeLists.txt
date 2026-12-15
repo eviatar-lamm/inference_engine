@@ -62,6 +62,12 @@ if(BUILD_TESTING)
         add_test(NAME model.numpy_reference COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_model_numerics.py $<TARGET_FILE:model_numerics>)
         set_tests_properties(model.numpy_reference PROPERTIES TIMEOUT 180)
+        add_test(NAME model.qkv_numpy_reference COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_attention_numerics.py $<TARGET_FILE:model_numerics> --group qkv)
+        add_test(NAME model.causal_attention_numpy_reference COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_attention_numerics.py $<TARGET_FILE:model_numerics> --group attention)
+        set_tests_properties(model.qkv_numpy_reference model.causal_attention_numpy_reference
+            PROPERTIES TIMEOUT 240)
     endif()
 
     add_executable(tokenizer_tests tests/tokenizer_tests.cpp src/tokenizer.cpp)
@@ -74,6 +80,21 @@ if(BUILD_TESTING)
     target_include_directories(tensor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
     foreach(test_case IN ITEMS
+        matmul_noncontiguous_left_transpose
+        matmul_noncontiguous_right_transpose
+        matmul_noncontiguous_both_transposed
+        matmul_noncontiguous_left_slice
+        matmul_noncontiguous_right_slice
+        matmul_noncontiguous_both_slices
+        transpose_matrix
+        transpose_square
+        transpose_heads
+        transpose_cycle
+        transpose_identity
+        transpose_inverse
+        transpose_offset_slice
+        transpose_stepped_slice
+        transpose_contiguity
         matmul_square
         matmul_rectangular_wide
         matmul_rectangular_narrow
@@ -90,6 +111,11 @@ if(BUILD_TESTING)
         move_assign_dense
         move_assign_view
         move_assign_empty
+        shallow_copy_dense
+        shallow_copy_view
+        shallow_copy_scalar
+        shallow_copy_empty
+        copy_transpose
         copy_dense
         copy_view
         copy_scalar
@@ -130,6 +156,12 @@ if(BUILD_TESTING)
         set_tests_properties(tensor.${test_case} PROPERTIES TIMEOUT 10)
     endforeach()
     set_tests_properties(
+        tensor.matmul_noncontiguous_left_transpose tensor.matmul_noncontiguous_right_transpose
+        tensor.matmul_noncontiguous_both_transposed tensor.matmul_noncontiguous_left_slice
+        tensor.matmul_noncontiguous_right_slice tensor.matmul_noncontiguous_both_slices
+        tensor.transpose_matrix tensor.transpose_square tensor.transpose_heads
+        tensor.transpose_cycle tensor.transpose_identity tensor.transpose_inverse
+        tensor.transpose_offset_slice tensor.transpose_stepped_slice tensor.transpose_contiguity
         tensor.matmul_square tensor.matmul_rectangular_wide tensor.matmul_rectangular_narrow
         tensor.matmul_single_row tensor.matmul_single_column tensor.matmul_fractional
         tensor.matmul_block_boundaries tensor.matmul_left_slice tensor.matmul_right_slice
@@ -141,7 +173,8 @@ if(BUILD_TESTING)
         tensor.slice_stop_exclusive tensor.contiguous_slice tensor.stepped_slice
         tensor.inner_axis_slice tensor.nested_slice
         tensor.scalar_tensor tensor.reshape_dense
-        tensor.copy_dense tensor.copy_view tensor.copy_scalar tensor.copy_empty
+        tensor.shallow_copy_dense tensor.shallow_copy_view tensor.shallow_copy_scalar tensor.shallow_copy_empty
+        tensor.copy_transpose tensor.copy_dense tensor.copy_view tensor.copy_scalar tensor.copy_empty
         tensor.assign_dense tensor.assign_view tensor.assign_lifetime tensor.assign_self
         PROPERTIES LABELS "tensor_smoke")
 endif()

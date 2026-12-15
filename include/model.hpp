@@ -24,6 +24,13 @@ struct QKV {
     Tensor V;
 };
 
+// Applies casual mask - Tensor must be contigues
+void apply_causel_mask(Tensor& tensor) ;
+void casual_attention(
+    Tensor& Q,
+    Tensor& K,
+    Tensor& V
+);
 class InferenceModel {
 
     public:
@@ -35,10 +42,10 @@ class InferenceModel {
         void list_items();   
         std::string predict(std::string);
         int predict_next(const std::vector<int>&);
-        Tensor batch_layer_norm(Tensor&, Tensor&, Tensor&);
+        Tensor batch_layer_norm(const Tensor&, Tensor&, Tensor&);
 
-    private:
         QKV project_qkv(Tensor&, Tensor&, Tensor&);
+    private:
         friend struct ModelNumericsAccess;
         Tokenizer tokenizer_;
         Tensor vectorize(const std::vector<int>&);

@@ -48,7 +48,7 @@ int InferenceModel::from_safetensor(const std::string path) {
 }
 void InferenceModel::list_items() {
     for (const auto& [key, val] : tensor_map) {
-        std::cout << key << std::endl;
+        std::cout << key << ", " << print_shape(val.shape) << std::endl;
     }
 }
 
@@ -75,7 +75,7 @@ Tensor InferenceModel::vectorize(const std::vector<int>& tokens) {
 
 
 // Applies normalization on the last axis on 2D tensor (batch, dim)
-Tensor InferenceModel::batch_layer_norm(Tensor& t, Tensor& gemma, Tensor& bias) {
+Tensor InferenceModel::batch_layer_norm(const Tensor& t, Tensor& gemma, Tensor& bias) {
     std::vector<size_t> index = t.shape;
     index.pop_back();
     int last_index = index.size() - 1;
@@ -97,6 +97,9 @@ Tensor InferenceModel::batch_layer_norm(Tensor& t, Tensor& gemma, Tensor& bias) 
 }
 
 // Projects and adds bias to normlized tokens
+// normilized shape: (batch, ndim)
+// atth shape: (ndim, 3*ndim)
+// bias shape: (3*ndim)
 QKV InferenceModel::project_qkv(Tensor& normilized, Tensor& attn, Tensor& bias) {
     Tensor projected = Tensor::matmul(normilized, attn);
 
@@ -105,25 +108,36 @@ QKV InferenceModel::project_qkv(Tensor& normilized, Tensor& attn, Tensor& bias) 
     }
 
     size_t head_dim = N_DIM / NUM_HEADS;
+    // std::cout << "head_dim: " << head_dim;
     size_t batch_size = normilized.shape[0];
     // Slicing (batch, Q + K + v) to (3, batch, ndim), then to (num heads, batch, head dim)
     QKV qkv = {
-        projected[Slice({}), Slice({0,N_DIM})].reshape({(size_t) NUM_HEADS, batch_size, head_dim}),
-        projected[Slice({}), Slice({N_DIM, 2*N_DIM})].reshape({(size_t) NUM_HEADS, batch_size, head_dim}),
-        projected[Slice({}), Slice({2*N_DIM, 3*N_DIM})].reshape({(size_t) NUM_HEADS, batch_size, head_dim})
+        projected[Slice({}), Slice({0,N_DIM})]
+        .reshape({batch_size, (size_t) NUM_HEADS, head_dim}) // Reshaping to (batch, num heads, head dim)
+        .transpose({1,0,2}), // transposing to (num heads, tokens, head dim)
+
+        projected[Slice({}), Slice({N_DIM, 2*N_DIM})]
+        .reshape({batch_size, (size_t) NUM_HEADS, head_dim})
+        .transpose({1,0,2}),
+
+
+        projected[Slice({}), Slice({2*N_DIM, 3*N_DIM})]
+        .reshape({batch_size, (size_t) NUM_HEADS, head_dim})
+        .transpose({1,0,2})
     };
     return qkv;
-    
 }
 
 // Applies casual mask - Tensor must be contigues
 void apply_causel_mask(Tensor& tensor) {
     switch (tensor.dtype) {
         default:
-            for (size_t i = 1; i < tensor.shape[0]; ++i) {
-                float* row = tensor({i}).get_raw<float>();
-                for (int j = i; j < tensor.shape[1]; ++j) {
-                    *(row + j) = -std::numeric_limits<float>::infinity();
+            for (size_t i = 0; i < tensor.shape[0]; ++i) {
+                Tensor row = tensor({i});
+                int counter = 0;
+                for (auto j = row.begin<float>(); j != row.end<float>(); ++j) {
+                    if (counter++ > i)
+                        *j = -std::numeric_limits<float>::infinity();
                 }
             }
     }  
@@ -148,51 +162,47 @@ void apply_softmax(Tensor& tensor) {
 }
 
 // Applis attention for given QKV, stores the result in Q to avoid new allocation
+// Q, K and V must me of shape (num heads, tokens, head dim)
 void casual_attention(
     Tensor& Q,
     Tensor& K,
     Tensor& V
 ) {
-    Tensor res(Q.shape);
+    Tensor kT = K.transpose({0,2,1}); // k swaped axes
     for (size_t i = 0; i < Q.shape[0]; ++i) {
-        Tensor kT = K({i}).T();
-        std::cout << "KT done\n";
-        Tensor query = Q({i});
-        std::cout << "qeury done\n";
-        
-        Tensor value = V({i});
-        std::cout << "value done\n";
-        
-        Tensor qkT = Tensor::matmul(query, kT);
-        std::cout << "qkt matmul done\n";
-        continue;
-
+        int dim = V.shape[2];
+        // std::cout << "DIM q: " << print_shape(query.shape) << " " << "DIM k: " << print_shape(kT.shape);
+        Tensor qkT = Tensor::matmul(Q({i}), kT({i})) / std::sqrt(dim);
+        // std::cout << qkT << "\n\n";
         apply_causel_mask(qkT);
-        std::cout << "casual mask done\n";
 
         apply_softmax(qkT);
-        std::cout << "softmax done\n";
-
-        // Resusing Q to avoid allocating new tensor
-        res({i}) = Tensor::matmul(qkT, value);
-        std::cout << "res done\n";
+        // std::cout <<Tensor::matmul(qkT, V({i}))({0});
+        // Reusing Q to avoid allocating new tensor
+        Q({i}).copy_from(Tensor::matmul(qkT, V({i}))); // Q now is (num heads, tokens, head dim)
     }
-    std::cout << "loop done\n";
-    
 }
 
 int InferenceModel::predict_next(const std::vector<int>& tokens) {
-    Tensor vectorized = vectorize(tokens);
+    const Tensor X_0 = vectorize(tokens);
 
     for (int i = 0; i < 1; ++i) {
         Tensor& ln_gemma = tensor_map.at("h." + std::to_string(i) + ".ln_1.weight");
         Tensor& ln_bias = tensor_map.at("h." + std::to_string(i) + ".ln_1.bias");
-        Tensor normlized = batch_layer_norm(vectorized, ln_gemma, ln_bias);
+        Tensor normlized = batch_layer_norm(X_0, ln_gemma, ln_bias);
         Tensor& attn = tensor_map.at("h." + std::to_string(i) + ".attn.c_attn.weight");
         Tensor& bias = tensor_map.at("h." + std::to_string(i) + ".attn.c_attn.bias");
         
         QKV qkv = project_qkv(normlized, attn, bias); // Now each in shape of (num heads, batch, ndim)
-        casual_attention(qkv.Q, qkv.K, qkv.V); // Q now contains the applied attention
+        casual_attention(qkv.Q, qkv.K, qkv.V); // Q now contains the applied attention, in the same shape as above
+
+        Tensor Q = qkv.Q.transpose({1,0,2}); // (tokens, num heads, head dim)
+        Q = Q.reshape({Q.shape[0], Q.shape[1] * Q.shape[2]}); // (tokens, ndim)
+
+        Tensor& project_attn_weight = tensor_map.at("h." + std::to_string(i) + ".attn.c_proj.weight"); //(ndim, ndim)
+        Tensor& project_attn_bias = tensor_map.at("h." + std::to_string(i) + ".attn.c_proj.bias"); // (ndim)
+        Tensor projected = Tensor::matmul(Q, project_attn_weight) + project_attn_bias; 
+
 
     }   
     return tokenizer_.EOS;

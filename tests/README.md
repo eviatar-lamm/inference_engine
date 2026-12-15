@@ -7,21 +7,27 @@ ctest --test-dir build-tests -L tensor_smoke --output-on-failure
 ```
 
 The smoke group covers F32 allocation, indexing, iteration, arithmetic, shared
-views, slicing, dense reshape, and the new copy/assignment behavior. Copy
-construction makes an independent dense tensor, including from offset/stepped
-views; assignment replaces metadata and shares storage. Cases also cover scalar
-and leading-zero empty copies, assignment from a const source or temporary,
-storage lifetime, reassignment, and self-assignment. Value checks inspect tensors
-by reference so an implicit deep copy cannot hide view/iterator errors.
+views, slicing, dense reshape, and copy/assignment behavior. Copy construction
+and assignment are shallow: they share storage and preserve view metadata.
+Metadata belongs to each tensor separately. Explicit `tensor.copy()` allocates
+an independent dense tensor, including from offset/stepped views and transposes,
+without modifying the source. Cases also cover const sources, scalars and empty
+copies, assignment from a const source or temporary, storage lifetime,
+reassignment, and self-assignment. Value checks inspect tensors by reference.
 `get_raw<T>()` points to the tensor's first element, including its offset into
 shared storage. View pointer checks include that offset; the matmul reference
 uses the returned pointer directly without adding the offset again.
 
-Run only the new copy/assignment cases:
+Run only the shallow/deep copy and assignment cases:
 
 ```sh
-ctest --test-dir build-tests -R '^tensor\.(copy_|assign_)' --output-on-failure
+ctest --test-dir build-tests -R '^tensor\.(shallow_copy_|copy_|assign_)' --output-on-failure
 ```
+
+The copy/assignment group passes 9/13 cases in normal and ASan/UBSan builds:
+all four shallow copies, all four assignments, and the explicit empty copy pass.
+The four nonempty explicit copies fail because `copy()` copies from the fresh
+zero-filled allocation into the source. It must copy in the opposite direction.
 
 Run the dedicated move constructor and move assignment cases:
 
@@ -32,9 +38,7 @@ ctest --test-dir build-tests -R '^tensor\.move_' --output-on-failure
 These check storage transfer without copying, shape/dtype/layout metadata,
 offset and stepped views with shared parent writes, storage lifetime, and empty
 tensors. Empty move cases check metadata only and never iterate or read values.
-Dense and empty move cases pass. The two view move cases pass their pointer
-checks but fail value checks because iteration applies the view offset twice:
-once through `get_raw()` and again through `get_raw_index()`.
+All six move cases pass in the latest normal build.
 
 Use the sanitized build below
 with `-L tensor_smoke` to check memory safety too. All tensor cases have a ten-second
@@ -47,7 +51,11 @@ and stops at or beyond the axis length; `stepped_slice_remainder` checks roundin
 up when the step does not divide the selected range. Copy, move, reshape, nested,
 and multi-axis fixtures use the same convention.
 
-The smoke group has 38 cases; the full tensor suite has 51 cases.
+The smoke group has 58 cases; the full tensor suite has 71 cases.
+Before adding noncontiguous matmul cases, the full normal run passed 55/65:
+four explicit copy cases and six reshape cases failed. Empty and mismatched-size reshape tests still expect the
+previous contract of returning the original tensor; these are separate from
+the copy-policy change.
 `contiguous_slice` checks that full slices and consecutive full rows with a
 nonzero offset remain contiguous and share storage. `stepped_slice` checks that
 a slice with gaps remains noncontiguous.
@@ -56,6 +64,24 @@ Tests do not require exceptions;
 failed checks print a message and exit unsuccessfully. The smoke group is a basic
 functionality check, not full coverage of empty shapes or non-F32 copying.
 
+# Tensor transpose
+
+```sh
+cmake --build build-tests --target tensor_tests
+ctest --test-dir build-tests -R '^tensor\.transpose_' --output-on-failure
+```
+
+The nine cases treat `transpose(axes)` as a shared view: both shape and strides
+must follow the given axis order, preserving dtype, storage, and offset. Cases
+cover rectangular/square matrices, token/head exchange, a three-axis cycle,
+identity and inverse permutations, offset and stepped slices, writes through to
+the parent, and contiguity changes. Expected values are checked element by
+element; a matching sum alone cannot satisfy the tests. No invalid permutations,
+exception expectations, or empty-tensor iteration are tested. The existing `T()`
+wrapper is a separate function and is not included in this group.
+
+All nine transpose cases pass in the latest normal build.
+
 # Tensor matmul
 
 ```sh
@@ -63,20 +89,35 @@ cmake --build build-tests --target tensor_tests
 ctest --test-dir build-tests -R '^tensor\.matmul_' --output-on-failure
 ```
 
-The ten cases cover contiguous F32 matrices only: square and rectangular products,
+The original ten cases cover contiguous F32 matrices: square and rectangular products,
 single-row/column outputs, negative and fractional values, sizes crossing the
 four-row and 128-column block boundaries, and contiguous slices on either or both
 inputs. Slice cases use exclusive stops and nonzero offsets, including a nested
-slice. Each case compares against independent double-precision dot products with
+slice. Six additional cases cover noncontiguous inputs: left/right transposes,
+both inputs transposed, left/right stepped slices with nonzero offsets, and both
+inputs sliced. This includes the attention pattern `Q @ K.T`. To run only these:
+
+```sh
+ctest --test-dir build-tests -R '^tensor\.matmul_noncontiguous_' --output-on-failure
+```
+
+The reference reads each matrix's logical values using its row and column
+strides, with the offset already included in `get_raw()`. Inputs are passed to
+matmul directly, without calling `.copy()` or materializing the views. Each case
+compares against independent double-precision dot products with
 `atol=1e-5, rtol=1e-5`, checks result layout and independent storage, and verifies
-that input shapes and values are unchanged. There are no exception expectations,
-empty inputs, noncontiguous inputs, or broadcasting cases.
+that input shapes, strides, offsets, and values are unchanged. There are no
+exception expectations, empty inputs, or broadcasting cases.
 
 For memory checks, build `tensor_tests` in the sanitized build below and use the
 same `-R '^tensor\.matmul_'` filter with `UBSAN_OPTIONS=halt_on_error=1`.
 
 All ten matmul cases pass in normal and ASan/UBSan builds with the current kernel
 and the reference using offset-adjusted `get_raw()` pointers directly.
+All six new noncontiguous cases fail in both builds: four abort with row-size
+mismatches and two return incorrect values. The noncontiguous kernel multiplies
+rows of the right input instead of its columns; it creates `t2T` but does not
+use it for the dot products.
 
 # Tensor reshape
 
@@ -146,6 +187,51 @@ Add `--write` to regenerate the expected IDs after changing inputs. The fixture
 records the source URL and SHA-256 hashes of the encoder, vocabulary, and merges;
 verification checks these as well as the IDs. Use `--model-dir` to select another
 directory containing the GPT-2 tokenizer files.
+
+# QKV projection and causal attention numerical comparison
+
+```sh
+cmake -S . -B build-tests -DBUILD_TESTING=ON -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
+cmake --build build-tests --target model_numerics
+ctest --test-dir build-tests -R '^model\.(qkv|causal_attention)_numpy_reference$' --output-on-failure
+```
+
+Requires NumPy. The six QKV cases and the combined projection/attention case also
+require the local GPT-2 model/config/tokenizer files to construct `InferenceModel`.
+They supply their own small deterministic inputs, weights, and biases, and set
+the model's attention dimensions through the existing test-only friend. The
+remaining ten attention/mask/softmax cases do not load a checkpoint.
+
+The independent NumPy reference computes `X @ W + bias`, splits Q/K/V, reshapes
+each to `[tokens, heads, head_dim]`, then transposes to `[heads, tokens, head_dim]`.
+Attention computes `softmax(Q @ K.T / sqrt(head_dim) + mask) @ V`, with only
+strictly future positions masked; the diagonal remains visible. This follows
+the [scaled dot-product attention definition](https://docs.pytorch.org/docs/2.15/generated/torch.nn.functional.scaled_dot_product_attention.html)
+with causal masking and no dropout. References use FP64 arithmetic on exactly
+representable FP32 inputs; comparison uses `atol=1e-5, rtol=1e-5`.
+
+Cases cover bias-only projection, one/multiple heads and tokens, nonsymmetric
+keys, a single token, uniform causal prefix averages, head-dimension scaling,
+large logits, a large future value, masking, and stable per-row softmax. The
+runner serializes the actual Q/K/V after the call: Q must contain the attention
+output in place with its original storage pointer, while K and V must remain
+unchanged. Both the C++ input fixtures and NumPy reference use the documented
+`[num_heads, tokens, head_dim]` layout; the NumPy function also updates Q in place
+and returns nothing. Projection inputs, weights,
+and biases must also remain unchanged. No exceptions or empty-tensor iteration
+are expected. Each case runs in its own process and reports per-field numerical
+errors, so a crash or an early failure does not hide other cases.
+
+For a single case, or a separate group:
+
+```sh
+.venv/bin/python tests/check_attention_numerics.py build-tests/model_numerics --case qkv.multi_head
+.venv/bin/python tests/check_attention_numerics.py build-tests/model_numerics --group attention
+```
+
+The latest normal run passes 6/6 QKV cases and 3/11 attention/pipeline/helper
+cases (the mask and two softmax cases). The attention output cases still fail;
+six terminate with shape-mismatch diagnostics and a segmentation fault.
 
 # Model numerical comparison
 
