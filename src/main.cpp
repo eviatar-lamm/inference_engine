@@ -1,3 +1,10 @@
+//===- main.cpp - Example inference executable ---------------------------===//
+///
+/// \file
+/// Runs greedy GPT-2 generation using assets in models/gpt2.
+///
+//===----------------------------------------------------------------------===//
+
 
 #include <iostream>
 #include <fstream>
@@ -16,6 +23,7 @@ using std::ifstream;
 using std::string;
 
 
+/// Print token IDs for interactive debugging.
 void print_vector(std::vector<int> v) {
     for (auto e : v) {
         std::cout << e << " ";
@@ -25,6 +33,7 @@ void print_vector(std::vector<int> v) {
 
 
 
+/// Print tensor coordinates or extents for interactive debugging.
 void print_vector(std::vector<size_t> v) {
     for (auto e : v) {
         std::cout << e << " ";
@@ -32,45 +41,33 @@ void print_vector(std::vector<size_t> v) {
     std::cout << std::endl;
 }
 
+/// Print the given number of elements from a contiguous sequence.
 template <typename T>
 void print_arr(T* arr, int size) {
     for (int i = 0; i < size; ++i) std::cout << *arr++ << " ";
     std::cout << std::endl;
 }
 
+/// Print logical F32 values from a nonempty tensor or strided view.
 void print_tensor(Tensor& t) {
     for (auto i = t.begin<float>(); i != t.end<float>(); ++i) std::cout << *i << " ";
     std::cout << std::endl;
 }
 
 
+
+/// Load local GPT-2 assets and run the example greedy generation prompt.
 int main () {
     const std::string MODEL_PATH = "./models/gpt2/";
     const std::string TOKENSIZER_PATH = "./models/gpt2/";
 
     InferenceModel model(MODEL_PATH);
-    SafeTensor loader(MODEL_PATH + "model.safetensors");
+    // SafeTensor loader(MODEL_PATH + "model.safetensors");
+    // Tokenizer t(TOKENSIZER_PATH);
     // model.list_items();
-    
-    // model.predict("Hello, How are you? What is the capital of france?");
-    
+    model.predict("Say hello, nothing more.");
 
-    Tensor x({10,768});
-    x = x  + (-1);
-
-    Tensor attn = loader.get_tensor("h.0.attn.c_attn.weight");
-    Tensor bias = loader.get_tensor("h.0.attn.c_attn.bias");
-    QKV qkv = model.project_qkv(x, attn, bias);
-
-
-    casual_attention(qkv.Q, qkv.K, qkv.V);
-    // std::cout << Tensor::matmul(Q, K);
-    // std::cout << print_shape(t2.shape);
-    // Tensor scores = Tensor::matmul(qkv.Q({0}), qkv.K.transpose({0,2,1})({0})) / std::sqrt(64);
-    
-    // std::cout << Tensor::matmul(scores, qkv.V({0}));
-    std::cout << qkv.Q({2,0});
-
+    // std::cout << t.decode({648,649});
     
     return 0;
 }

@@ -101,7 +101,7 @@ def cases():
         yield f"attention.{name}", {"operation": "softmax", "input": tensor_json(scores)}, {"output": softmax(scores)}
 
 
-def compare(output, expected):
+def compare(output, expected, *, atol=1e-5, rtol=1e-5):
     failures = []
     max_error = 0.0
     for field, reference in expected.items():
@@ -118,8 +118,10 @@ def compare(output, expected):
         error = np.abs(actual[finite] - reference[finite])
         field_error = float(error.max()) if error.size else 0.0
         max_error = max(max_error, field_error) if np.isfinite(field_error) else float("inf")
-        if not np.allclose(actual, reference, atol=1e-5, rtol=1e-5, equal_nan=False):
+        if not np.allclose(actual, reference, atol=atol, rtol=rtol, equal_nan=False):
+            outside = int((~np.isclose(actual, reference, atol=atol, rtol=rtol, equal_nan=False)).sum())
             failures.append(f"{field}: max_abs_error={field_error:.9g}, "
+                            f"outside_tolerance={outside}/{actual.size} (atol={atol:g}, rtol={rtol:g}), "
                             f"nonfinite={int((~np.isfinite(actual)).sum())}")
     return failures, max_error
 

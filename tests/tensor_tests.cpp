@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cmath>
 #include <cstdlib>
 #include <initializer_list>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -392,6 +394,98 @@ void copy_transpose() {
     check_values(copy, {1, 4, 2, 5, 3, 6});
     copy({2, 1}).item<float>() = 99;
     check(parent({1, 2}).item<float>() == 6, "explicit transpose copy writes must not reach the parent");
+}
+
+void copy_from_dense() {
+    const auto source = make_tensor({2, 2}, {1, 2, 3, 4});
+    auto target = make_tensor({2, 2}, {-1, -1, -1, -1});
+    auto* storage = target.get_raw<float>();
+    target.copy_from(source);
+    check(target.get_raw<float>() == storage, "copy_from must retain destination storage");
+    check(target.get_raw<float>() != source.get_raw<float>(), "copy_from must not alias separate source storage");
+    check_values(target, {1, 2, 3, 4});
+    target.item<float>() = 99;
+    check(source.get_raw<float>()[0] == 1, "copy_from must leave a separate source unchanged");
+}
+
+void copy_from_source_view() {
+    auto parent = make_tensor({3, 4}, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+    auto source = parent[Slice{1, 3}, Slice{1, 4, 2}];
+    Tensor target({2, 2});
+    target.copy_from(source);
+    check_values(target, {6, 8, 10, 12});
+    check_values(parent, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12});
+}
+
+void copy_from_destination_view() {
+    auto parent = make_tensor({3, 4}, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1});
+    auto target = parent[Slice{1, 3}, Slice{1, 4, 2}];
+    auto source = make_tensor({2, 2}, {1, 2, 3, 4});
+    target.copy_from(source);
+    check(target.offset == 5 && target.strides == std::vector<std::size_t>{4, 2}, "copy_from must retain destination view layout");
+    check_values(parent, {-1, -1, -1, -1, -1, 1, -1, 2, -1, 3, -1, 4});
+    check_values(source, {1, 2, 3, 4});
+}
+
+void copy_from_both_views() {
+    auto source_parent = make_tensor({2, 3}, {1, 2, 3, 4, 5, 6});
+    auto source = source_parent.T();
+    auto target_parent = make_tensor({3, 4}, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1});
+    auto target = target_parent[Slice{}, Slice{1, 4, 2}];
+    target.copy_from(source);
+    check_values(target_parent, {-1, 1, -1, 4, -1, 2, -1, 5, -1, 3, -1, 6});
+    check_values(source_parent, {1, 2, 3, 4, 5, 6});
+}
+
+void copy_from_offset_views() {
+    auto source_parent = make_tensor({6}, {90, 1, 2, 3, 4, 80});
+    auto source = source_parent[Slice{1, 5}];
+    auto target_parent = make_tensor({7}, {-1, -1, -1, -1, -1, -1, -1});
+    auto target = target_parent[Slice{2, 6}];
+    target.copy_from(source);
+    check(target.get_raw<float>() == target_parent.get_raw<float>() + 2, "copy_from must retain destination offset");
+    check_values(target_parent, {-1, -1, 1, 2, 3, 4, -1});
+    check_values(source_parent, {90, 1, 2, 3, 4, 80});
+}
+
+void copy_from_self() {
+    auto parent = make_tensor({2, 3}, {1, 2, 3, 4, 5, 6});
+    auto view = parent.T();
+    view.copy_from(view);
+    check_values(parent, {1, 2, 3, 4, 5, 6});
+}
+
+void copy_from_overlap_forward() {
+    auto parent = make_tensor({6}, {1, 2, 3, 4, 5, 6});
+    auto source = parent[Slice{0, 5}];
+    auto target = parent[Slice{1, 6}];
+    target.copy_from(source);
+    check_values(parent, {1, 1, 2, 3, 4, 5});
+}
+
+void copy_from_overlap_transpose() {
+    auto parent = make_tensor({2, 2}, {1, 2, 3, 4});
+    auto source = parent.T();
+    parent.copy_from(source);
+    check_values(parent, {1, 3, 2, 4});
+}
+
+void copy_from_empty() {
+    Tensor source({2, 0, 3});
+    Tensor target({2, 0, 3});
+    target.copy_from(source);
+    check(target.is_empty && target.size() == 0, "copy_from of empty tensors must retain emptiness");
+    check(target.shape == source.shape, "copy_from must retain empty destination shape");
+}
+
+void copy_from_int8() {
+    Tensor source({2}, DType::I8);
+    Tensor target({2}, DType::I8);
+    source.get_raw<std::int8_t>()[0] = 12;
+    source.get_raw<std::int8_t>()[1] = -7;
+    target.copy_from(source);
+    check(target.get_raw<std::int8_t>()[0] == 12 && target.get_raw<std::int8_t>()[1] == -7,
+          "copy_from must copy matching I8 tensors without reading or writing float-sized elements");
 }
 
 void assign_dense() {
@@ -784,12 +878,98 @@ void matmul_noncontiguous_both_slices() {
     check_matmul(left, right);
 }
 
+void argmax_vector() {
+    const auto tensor = make_tensor({4}, {0.125f, -0.25f, 1.5f, 1.25f});
+    check(Tensor::argmax(tensor) == std::vector<std::size_t>{2}, "argmax must return the maximum's logical index");
+}
+
+void argmax_negative() {
+    const auto tensor = make_tensor({4}, {-9, -2, -7, -3});
+    check(Tensor::argmax(tensor) == std::vector<std::size_t>{1}, "argmax must handle all-negative values");
+}
+
+void argmax_ties() {
+    const auto tensor = make_tensor({4}, {4, 1, 4, 4});
+    check(Tensor::argmax(tensor) == std::vector<std::size_t>{0}, "argmax must return the first maximum on ties");
+}
+
+void argmax_matrix() {
+    auto tensor = make_tensor({2, 3}, {2, 9, 3, 4, 5, 10});
+    check(Tensor::argmax(tensor) == std::vector<std::size_t>{1, 2}, "matrix argmax must return row and column coordinates");
+    check(tensor.shape == std::vector<std::size_t>{2, 3} && tensor.strides == std::vector<std::size_t>{3, 1},
+          "argmax must preserve input layout");
+    check_values(tensor, {2, 9, 3, 4, 5, 10});
+}
+
+void argmax_rank_three() {
+    const auto tensor = make_tensor({2, 2, 3}, {0, 1, 2, 3, 4, 5, 6, 7, 99, 8, 9, 10});
+    check(Tensor::argmax(tensor) == std::vector<std::size_t>{1, 0, 2}, "rank-three argmax must return all coordinates");
+}
+
+void argmax_scalar() {
+    const auto tensor = make_tensor({}, {7});
+    check(Tensor::argmax(tensor).empty(), "scalar argmax must return an empty coordinate vector");
+}
+
+void argmax_offset_slice() {
+    auto parent = make_tensor({7}, {1000, -3, 5, 2, 1, 900, 800});
+    auto view = parent[Slice{1, 5}];
+    check(view.offset == 1, "offset argmax fixture must start inside parent storage");
+    check(Tensor::argmax(view) == std::vector<std::size_t>{1}, "argmax must return a view-relative index and ignore outside values");
+}
+
+void argmax_stepped_slice() {
+    auto parent = make_tensor({8}, {1000, -1, 900, 3, 800, 7, 700, 2});
+    auto view = parent[Slice{1, 8, 2}];
+    check(!view.is_contigouse(), "stepped argmax fixture must be noncontiguous");
+    check(Tensor::argmax(view) == std::vector<std::size_t>{2}, "argmax must follow the view stride and skip unselected values");
+}
+
+void argmax_stepped_matrix() {
+    auto parent = make_tensor({3, 4}, {1000, 2, 900, 3, 800, 4, 700, 5, 600, 6, 500, 99});
+    auto view = parent[Slice{}, Slice{1, 4, 2}];
+    check(Tensor::argmax(view) == std::vector<std::size_t>{2, 1}, "sliced matrix argmax must return logical coordinates");
+}
+
+void argmax_transpose_ties() {
+    auto parent = make_tensor({2, 3}, {1, 9, 2, 9, 3, 4});
+    auto view = parent.T();
+    check(Tensor::argmax(view) == std::vector<std::size_t>{0, 1}, "transposed ties must use logical traversal order");
+}
+
+void argmax_infinities() {
+    const float inf = std::numeric_limits<float>::infinity();
+    const auto tensor = make_tensor({5}, {-inf, -3, inf, inf, -1});
+    check(Tensor::argmax(tensor) == std::vector<std::size_t>{2}, "argmax must select the first positive infinity");
+}
+
 struct Test {
     std::string_view name;
     void (*run)();
 };
 
 constexpr Test tests[] = {
+    {"copy_from_dense", copy_from_dense},
+    {"copy_from_source_view", copy_from_source_view},
+    {"copy_from_destination_view", copy_from_destination_view},
+    {"copy_from_both_views", copy_from_both_views},
+    {"copy_from_offset_views", copy_from_offset_views},
+    {"copy_from_self", copy_from_self},
+    {"copy_from_overlap_forward", copy_from_overlap_forward},
+    {"copy_from_overlap_transpose", copy_from_overlap_transpose},
+    {"copy_from_empty", copy_from_empty},
+    {"copy_from_int8", copy_from_int8},
+    {"argmax_vector", argmax_vector},
+    {"argmax_negative", argmax_negative},
+    {"argmax_ties", argmax_ties},
+    {"argmax_matrix", argmax_matrix},
+    {"argmax_rank_three", argmax_rank_three},
+    {"argmax_scalar", argmax_scalar},
+    {"argmax_offset_slice", argmax_offset_slice},
+    {"argmax_stepped_slice", argmax_stepped_slice},
+    {"argmax_stepped_matrix", argmax_stepped_matrix},
+    {"argmax_transpose_ties", argmax_transpose_ties},
+    {"argmax_infinities", argmax_infinities},
     {"matmul_noncontiguous_left_transpose", matmul_noncontiguous_left_transpose},
     {"matmul_noncontiguous_right_transpose", matmul_noncontiguous_right_transpose},
     {"matmul_noncontiguous_both_transposed", matmul_noncontiguous_both_transposed},

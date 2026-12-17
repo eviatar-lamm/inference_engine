@@ -1,3 +1,10 @@
+//===- safetensor.cpp - Safetensors payload loading ----------------------===//
+///
+/// \file
+/// Implements JSON-header parsing and independent checkpoint tensor buffers.
+///
+//===----------------------------------------------------------------------===//
+
 
 #include <span>
 #include <string>
@@ -25,7 +32,7 @@ SafeTensor::SafeTensor(const std::string& path) {
         std::cout << "Error reading file, check the PATH specifed: " << path << std::endl;
         return;
     }
-    // translating header information to unsigned 64
+    // The first eight bytes encode the JSON-header length.
     unsigned long long header_un_long; 
     memcpy(&header_un_long, buffer, sizeof header_un_long);
     int header_size = (int) header_un_long;
@@ -41,16 +48,16 @@ SafeTensor::SafeTensor(const std::string& path) {
     
 }
 
-// Returns Tensor from safetensor file by name
+// Payload offsets are relative to the data section, not the stream cursor.
 Tensor SafeTensor::get_tensor(const std::string& name) {
     std::vector<uint64_t> offsets = header.at(name).at("data_offsets").get<std::vector<uint64_t>>();
     int start = offsets[0];
 
-    // Getting Tensor shape
+    // Shape and dtype determine the payload allocation's byte count.
     std::vector<size_t> shape = header.at(name).at("shape").get<std::vector<size_t>>();
     DType dtype = get_dtype(header.at(name).at("dtype").get<std::string>());
 
-    // Getting actual Tensor data array
+    // Skip the encoded length and JSON header to reach tensor data.
     file.seekg(0, file.beg);
     file.seekg(HEADER_SIZE + json_header_size + start, file.beg);
     size_t num_elements = count_elements(shape);
@@ -62,6 +69,7 @@ Tensor SafeTensor::get_tensor(const std::string& name) {
         reinterpret_cast<char*>(buffer.get()),
         static_cast<std::streamsize>(num_bytes)
     );
+    // Transfer buffer ownership so the returned tensor outlives this loader.
     auto ptr = std::make_shared<Storage>(
     std::move(buffer),
     num_bytes,

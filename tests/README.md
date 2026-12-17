@@ -51,7 +51,7 @@ and stops at or beyond the axis length; `stepped_slice_remainder` checks roundin
 up when the step does not divide the selected range. Copy, move, reshape, nested,
 and multi-axis fixtures use the same convention.
 
-The smoke group has 58 cases; the full tensor suite has 71 cases.
+The smoke group has 79 cases; the full tensor suite has 92 cases.
 Before adding noncontiguous matmul cases, the full normal run passed 55/65:
 four explicit copy cases and six reshape cases failed. Empty and mismatched-size reshape tests still expect the
 previous contract of returning the original tensor; these are separate from
@@ -63,6 +63,37 @@ Empty tensors are checked by shape and size without iterating or reading values.
 Tests do not require exceptions;
 failed checks print a message and exit unsuccessfully. The smoke group is a basic
 functionality check, not full coverage of empty shapes or non-F32 copying.
+
+# Tensor copy_from
+
+```sh
+cmake --build build-tests --target tensor_tests
+ctest --test-dir build-tests -R '^tensor\.copy_from_' --output-on-failure
+```
+
+The ten cases check copying values into existing destination storage: dense F32,
+strided source/destination views, both views, offsets, self-copy, overlapping
+shifted/transposed views, empty tensors without iteration, and matching I8
+tensors. The overlap cases expect the source's original logical values, so
+earlier destination writes cannot alter values still to be read. The I8 case
+must also be run with ASan/UBSan: a normal allocator can hide an out-of-bounds
+float-sized copy into a byte tensor.
+
+# Tensor argmax
+
+```sh
+cmake --build build-tests --target tensor_tests
+ctest --test-dir build-tests -R '^tensor\.argmax_' --output-on-failure
+```
+
+The eleven F32 cases check logical coordinates of the global maximum, matching
+`np.unravel_index(np.argmax(x), x.shape)`. Ties select the first maximum in logical
+row-major order, as documented by [NumPy argmax](https://numpy.org/doc/stable/reference/generated/numpy.argmax.html).
+Cases cover fractional and negative values, repeated maxima, matrices, rank-three
+tensors, a scalar, offset and stepped views, transpose traversal order, and
+infinities. Scalar coordinates are an empty vector; no empty tensors, NaN policy,
+or exception expectations are tested. All eleven pass in normal and ASan/UBSan
+builds.
 
 # Tensor transpose
 
@@ -232,6 +263,93 @@ For a single case, or a separate group:
 The latest normal run passes 6/6 QKV cases and 3/11 attention/pipeline/helper
 cases (the mask and two softmax cases). The attention output cases still fail;
 six terminate with shape-mismatch diagnostics and a segmentation fault.
+
+# Layer norm numerical comparison
+
+```sh
+cmake --build build-tests --target model_numerics
+ctest --test-dir build-tests -R '^model\.layer_norm_numpy_reference$' --output-on-failure
+```
+
+The dedicated group runs sixteen valid 2D `[tokens, width]` cases against NumPy
+using population variance and `gamma * (x - mean) / sqrt(variance + epsilon) + bias`,
+following [LayerNorm's definition](https://docs.pytorch.org/docs/2.15/generated/torch.nn.LayerNorm.html).
+Requires NumPy and the local GPT-2 model files used by the existing runner. The
+synthetic cases use the config epsilon; `epsilon_override` sets it to `0.25`
+through the test-only friend so its sign and placement are checked explicitly.
+
+Coverage includes fractional/integer means, learned scale and bias, independent
+rows, constant and near-constant rows, zero gamma, width one, GPT-2 width, real
+checkpoint affine weights, an offset view, a stepped view, and a transpose.
+Result shape and every value are checked at `atol=1e-5, rtol=1e-5`; input, gamma,
+and bias must remain unchanged. View inputs retain their strides and offsets and
+are not copied into dense tensors before calling the model function. There are
+no empty inputs or exception expectations. The full legacy model group retains
+its rank-one/rank-three probes; the new group follows the function's 2D contract.
+
+Latest results: 3/16 pass. Fractional centering is truncated through
+`operator+(int)`, and the implementation subtracts epsilon from variance instead
+of adding it. All input-preservation checks pass.
+
+To run the Python group directly:
+
+```sh
+.venv/bin/python tests/check_model_numerics.py build-tests/model_numerics --group layer_norm
+```
+
+# Transformer block numerical comparison
+
+```sh
+cmake --build build-tests --target model_numerics
+ctest --test-dir build-tests -R '^model\.transformer_block_numpy_reference$' --output-on-failure
+```
+
+Eight cases compare every output element with an independent NumPy FP64
+reference using the local GPT-2 checkpoint. The function's contract is the
+attention branch: first layer norm, QKV projection, scaled causal attention,
+head merging, and output projection including its bias. Residual additions
+and the MLP run separately in `predict_next` and are outside this test.
+
+Cases cover one/multiple tokens, zero inputs, repeated rows, first/middle/last
+layers, and changing only the last token to check that earlier outputs remain
+unchanged. Input values and the six checkpoint tensors used by the function
+must remain unchanged. No empty tensors or exception expectations are tested.
+Comparison uses `abs(actual - reference) <= 5e-5 + 1e-5 * abs(reference)`.
+The absolute allowance accounts for FP32 rounding across the combined stages,
+especially cancellation near zero. NumPy's own FP32 pipeline also fails the
+previous `atol=1e-5` bound against the FP64 last-layer reference. The standalone
+QKV and attention tests retain `atol=1e-5, rtol=1e-5`; input and checkpoint
+preservation remain exact checks.
+
+Latest run: all 8 cases pass with the output-projection bias applied.
+
+Run one case directly:
+
+```sh
+.venv/bin/python tests/check_transformer_numerics.py build-tests/model_numerics --case multiple_tokens
+```
+
+# MLP block numerical comparison
+
+```sh
+cmake --build build-tests --target model_numerics
+ctest --test-dir build-tests -R '^model\.mlp_block_numpy_reference$' --output-on-failure
+```
+
+Eight cases compare `mlp_block` with NumPy FP64 using the GPT-2 checkpoint:
+second layer norm, expansion projection with bias, tanh GELU approximation,
+and output projection with bias. The residual addition in `predict_next` is
+outside the function's contract. Cases cover one/multiple tokens, zero input,
+constant/repeated rows, first/middle/last layers, and row independence.
+
+Every output value and its shape are checked with `atol=5e-5, rtol=1e-5` to
+allow compounded FP32 rounding. Input values and all six checkpoint tensors
+used by the branch must remain unchanged; changing one row must leave other
+rows exactly unchanged. No empty tensors or exception expectations are used.
+The Python script also accepts `--case last_layer` and `--model-dir PATH`.
+
+Latest run: all 8 MLP cases pass; all 8 transformer cases also pass after the
+shared test-runner changes.
 
 # Model numerical comparison
 

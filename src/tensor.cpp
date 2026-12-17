@@ -1,3 +1,10 @@
+//===- tensor.cpp - Tensor operations and F32 kernels --------------------===//
+///
+/// \file
+/// Implements tensor ownership, views, reductions, and matrix multiplication.
+///
+//===----------------------------------------------------------------------===//
+
 
 
 #include <iostream>
@@ -45,7 +52,7 @@ Tensor Tensor::copy() const {
     return other;
 }
 
-// Shallow copy by default
+// Copy metadata while retaining shared ownership of the allocation.
 Tensor::Tensor(const Tensor& other) {
     shape = other.shape;
     strides = other.strides;
@@ -64,7 +71,7 @@ Tensor::Tensor(std::vector<size_t> shape, std::shared_ptr<Storage> storage, DTyp
 }
 
 
-//calculate strides by given shape
+// A dense axis stride is the product of all extents to its right.
 std::vector<size_t> calulate_strides(std::vector<size_t> shape) {
     std::vector<size_t> strides;
 
@@ -106,6 +113,7 @@ void Tensor::copy_from(const Tensor& other) {
         std::cerr << "Tensor dtype do not match";
         return;
     }
+    // Raw pointers include view offsets; strided copies traverse both layouts.
     if (other.is_contigouse() && is_contigouse()) {
         switch (dtype) {
             default:
@@ -150,13 +158,15 @@ Tensor& Tensor::operator=(Tensor&& other) {
     return *this;
 }
 
-// Returns tensor at given index numpy like
+// Fix leading coordinates while retaining the remaining parent strides.
 Tensor Tensor::operator()(std::vector<size_t> index) const{
     // Checking index dims
     for (int i = 0; i <index.size(); ++i) if (index[i] >= shape[i]) return Tensor({});
     if (index.size() > shape.size()) return Tensor({});
     
-    // Calculating new Tensor shape
+    for (int i = 0; i < index.size(); ++i) if (index[i] < 0) index[i] = shape[i] - index[i]; 
+
+    // Represent a fully indexed element as a one-element view.
     std::vector<size_t> new_shape;
     std::vector<size_t> new_strides;
     if (index.size() == shape.size()) {
@@ -186,7 +196,8 @@ size_t Tensor::size() const {
 }
 
 
-//Reshapes Tensor to desired shape
+// Preserve dense storage and offset; materialize strided inputs before
+// reshaping.
 Tensor Tensor::reshape(std::vector<size_t> new_shape)  {
     if (count_elements(new_shape) != count_elements(shape)) {
         std::cerr << "Cannot reshape, new shape: " << print_shape(new_shape) << "does not have the same number of elements as the old: " << print_shape(shape) << "\n";
@@ -218,7 +229,7 @@ float Tensor::sum() {
     return sum;
 }
 
-// Prints 2D tensor
+/// Print a rank-two tensor, using logical coordinates to determine row breaks.
 std::ostream& print_tensor(std::ostream& os, Tensor& t) {
     os << "[";
     for (auto i = t.begin<float>(); i != t.end<float>(); ++i) {
@@ -231,6 +242,7 @@ std::ostream& print_tensor(std::ostream& os, Tensor& t) {
     return os;
 }
 
+// Permute descriptor metadata without moving elements in the buffer.
 Tensor Tensor::transpose(std::vector<size_t> dims) const {
     Tensor res({});
     res = *this;
@@ -314,7 +326,25 @@ void Tensor::add(Tensor& other) {
     }
 }
 
-Tensor Tensor::operator+(Tensor& other) {
+std::vector<size_t> Tensor::argmax(const Tensor& tensor) {
+    std::vector<size_t> max_idx(tensor.shape.size());
+    
+    switch (tensor.dtype)
+    {
+    default:
+        float max = -std::numeric_limits<float>::infinity();
+        for (auto i = tensor.begin<float>(); i != tensor.end<float>(); ++i) {
+            if (*i > max) {
+                max = *i;
+                max_idx = i.index_;
+            }
+        }
+        return max_idx;
+    }
+    
+}
+
+Tensor Tensor::operator+(const Tensor& other) const {
     if (size() != other.size()) {   
         throw std::invalid_argument("Tensor sizes do not match: " + print_shape(shape) + "with " + print_shape(other.shape));
     }
@@ -343,7 +373,7 @@ Tensor Tensor::operator+(Tensor& other) {
     }
 
 // Tensor + scalar
-Tensor Tensor::operator+(int other) {
+Tensor Tensor::operator+(float other) {
     Tensor result(shape);
 
     switch(dtype) {
@@ -401,7 +431,7 @@ Tensor Tensor::operator/(float other) {
             }
             break;}
         default:
-            return Tensor(shape);
+            return *this;
     }
 
     return result;
@@ -474,7 +504,7 @@ Tensor Tensor::T() const {
     return transpose(new_shape);
 }
 
-// Calculated Tensor's mean, along all axies
+// Use direct access for dense inputs and logical iteration for views.
 float Tensor::mean(Tensor& t) {
     float res = 0;
     if (t.is_contigouse()) {
@@ -483,17 +513,16 @@ float Tensor::mean(Tensor& t) {
                 float* data = t.get_raw<float>();
                 for (int i = 0; i < t.size(); ++i) res += data[i];
             }
-        } else {
-            switch (t.dtype) {
-                default:
+    } else {
+        switch (t.dtype) {
+            default:
                 for (auto i = t.begin<float>(); i != t.end<float>(); ++i) res += *i;
-                return res / t.size();
-            }
         }
+    }
     return res / t.size();
 }
 
-// Calculated Tensor's mean, along all axies
+// Divide squared deviations by N, not N-1. The result is variance.
 float Tensor::std(Tensor& t) {
     float res = 0;
     float mean = Tensor::mean(t);
@@ -503,12 +532,12 @@ float Tensor::std(Tensor& t) {
                 float* data = t.get_raw<float>();
                 for (int i = 0; i < t.size(); ++i) res += std::pow(data[i] - mean, 2);
             }
-        } else {
-            switch (t.dtype) {
-                default:
+    } else {
+        switch (t.dtype) {
+            default:
                 for (auto i = t.begin<float>(); i != t.end<float>(); ++i) res += std::pow(*i - mean, 2);
-            }
         }
+    }
     return res / t.size();
 }
 
@@ -520,6 +549,8 @@ Tensor::~Tensor() {
 }
 
 
+/// Multiply dense F32 matrices using row and column tiles.
+/// Accumulate products into a fresh, zero-initialized output allocation.
 Tensor contigues_matmul_f32(const Tensor& t1, const Tensor& t2) {
     auto t1_shape = t1.shape;
     auto t2_shape = t2.shape;
@@ -541,7 +572,7 @@ Tensor contigues_matmul_f32(const Tensor& t1, const Tensor& t2) {
             const size_t width = std::min(COL_BLOCK, M - col_block_index);
 
             for (size_t k = 0; k < K; ++k) {
-                // Loading row of B for update multiple rows in C
+                // Reuse one contiguous B segment across several output rows.
                 const float* b_row = b + k* M + col_block_index;
                 // std::cout << "b: " << k* M + col_block_index << " ";
 
@@ -561,11 +592,13 @@ Tensor contigues_matmul_f32(const Tensor& t1, const Tensor& t2) {
     return res;
 }
 
+/// Select dense multiplication or stride-aware row/column dot products.
 Tensor matmul_f32(const Tensor& t1, const Tensor& t2) {
     if (t1.is_contigouse() && t2.is_contigouse()) return contigues_matmul_f32(t1,t2);
 
     auto t1_shape = t1.shape;
     auto t2_shape = t2.shape;
+    // A transposed view exposes each original column as a logical row.
     Tensor t2T = t2.T();
     size_t N = t1_shape[0];
     size_t M = t2_shape[1];

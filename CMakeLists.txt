@@ -62,6 +62,15 @@ if(BUILD_TESTING)
         add_test(NAME model.numpy_reference COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_model_numerics.py $<TARGET_FILE:model_numerics>)
         set_tests_properties(model.numpy_reference PROPERTIES TIMEOUT 180)
+        add_test(NAME model.layer_norm_numpy_reference COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_model_numerics.py $<TARGET_FILE:model_numerics> --group layer_norm)
+        set_tests_properties(model.layer_norm_numpy_reference PROPERTIES TIMEOUT 180)
+        add_test(NAME model.transformer_block_numpy_reference COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_transformer_numerics.py $<TARGET_FILE:model_numerics>)
+        set_tests_properties(model.transformer_block_numpy_reference PROPERTIES TIMEOUT 240)
+        add_test(NAME model.mlp_block_numpy_reference COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_mlp_numerics.py $<TARGET_FILE:model_numerics>)
+        set_tests_properties(model.mlp_block_numpy_reference PROPERTIES TIMEOUT 240)
         add_test(NAME model.qkv_numpy_reference COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_attention_numerics.py $<TARGET_FILE:model_numerics> --group qkv)
         add_test(NAME model.causal_attention_numpy_reference COMMAND ${Python3_EXECUTABLE}
@@ -80,6 +89,27 @@ if(BUILD_TESTING)
     target_include_directories(tensor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
     foreach(test_case IN ITEMS
+        copy_from_dense
+        copy_from_source_view
+        copy_from_destination_view
+        copy_from_both_views
+        copy_from_offset_views
+        copy_from_self
+        copy_from_overlap_forward
+        copy_from_overlap_transpose
+        copy_from_empty
+        copy_from_int8
+        argmax_vector
+        argmax_negative
+        argmax_ties
+        argmax_matrix
+        argmax_rank_three
+        argmax_scalar
+        argmax_offset_slice
+        argmax_stepped_slice
+        argmax_stepped_matrix
+        argmax_transpose_ties
+        argmax_infinities
         matmul_noncontiguous_left_transpose
         matmul_noncontiguous_right_transpose
         matmul_noncontiguous_both_transposed
@@ -156,6 +186,13 @@ if(BUILD_TESTING)
         set_tests_properties(tensor.${test_case} PROPERTIES TIMEOUT 10)
     endforeach()
     set_tests_properties(
+        tensor.copy_from_dense tensor.copy_from_source_view tensor.copy_from_destination_view
+        tensor.copy_from_both_views tensor.copy_from_offset_views tensor.copy_from_self
+        tensor.copy_from_overlap_forward tensor.copy_from_overlap_transpose
+        tensor.copy_from_empty tensor.copy_from_int8
+        tensor.argmax_vector tensor.argmax_negative tensor.argmax_ties tensor.argmax_matrix
+        tensor.argmax_rank_three tensor.argmax_scalar tensor.argmax_offset_slice
+        tensor.argmax_stepped_slice tensor.argmax_stepped_matrix tensor.argmax_transpose_ties tensor.argmax_infinities
         tensor.matmul_noncontiguous_left_transpose tensor.matmul_noncontiguous_right_transpose
         tensor.matmul_noncontiguous_both_transposed tensor.matmul_noncontiguous_left_slice
         tensor.matmul_noncontiguous_right_slice tensor.matmul_noncontiguous_both_slices
