@@ -1,3 +1,10 @@
+//===- utils.hpp - Tensor metadata utilities -----------------------------===//
+///
+/// \file
+/// Defines shapes, slices, dtype metadata, and diagnostic formatting.
+///
+//===----------------------------------------------------------------------===//
+
 #pragma once
 
 #include <vector>
@@ -10,7 +17,9 @@
 #include <iostream>
 #include "json.hpp"
 
+/// Multiply axis extents, treating an empty shape as a one-element scalar.
 size_t count_elements(std::vector<size_t> shape);
+/// Format extents for diagnostics, retaining a trailing comma and space.
 inline std::string print_shape(std::vector<size_t> vec) {
     std::string s =  "(";
     for (auto i : vec) s += std::to_string(i) + ", ";
@@ -21,6 +30,9 @@ inline std::string print_shape(std::vector<size_t> vec) {
 }
 
 
+/// Describe one axis with an inclusive start, exclusive stop, and positive
+/// step.
+/// Missing bounds select the beginning or end of the axis, respectively.
 struct Slice {
     std::optional<int64_t> start;
     std::optional<int64_t> stop;
@@ -29,6 +41,8 @@ struct Slice {
 
 
 
+/// Element representations recognized by checkpoint and storage metadata.
+/// Arithmetic kernels currently implement the F32 path.
 enum class DType {
     F32,
     F16,
@@ -37,12 +51,15 @@ enum class DType {
     I32
 };
 
+/// Legacy typed-buffer representation, currently limited to float vectors.
 using Buffer = std::variant<
 std::vector<float>
 >;
 
 
+/// Return the product of the tensor's logical extents.
 size_t count_elements(std::vector<size_t> shape);
+/// Translate checkpoint dtype names, defaulting to F32 for unrecognized names.
 inline DType get_dtype(std::string dtype) {
     if (dtype == "BF16") return DType::BF16;
     if (dtype == "F16") return DType::F16;
@@ -51,6 +68,7 @@ inline DType get_dtype(std::string dtype) {
     else return DType::F32;
 }
 
+/// Return the byte width of one element, or zero for an unknown enum value.
 inline size_t dtype_size(DType dtype) {
     switch (dtype) {
         case DType::F32: return 4;

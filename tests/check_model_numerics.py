@@ -66,6 +66,11 @@ def cases(weights, config):
         ("constant", [[2.5, 2.5, 2.5, 2.5]], [1, 2, 3, 4], [0.1, -0.2, 0.3, -0.4]),
         ("near_constant", [[0.0001, 0.0002, 0.0003, 0.0004]], [1, 1, 1, 1], [0, 0, 0, 0]),
         ("width_one", [[1.5], [-3.25]], [2], [0.75]),
+        ("independent_rows", [[1, 2, 3, 4], [11, 12, 13, 14], [-4, -2, 0, 2]],
+         [1, 1, 1, 1], [0, 0, 0, 0]),
+        ("zero_gamma", [[0.5, -1, 2, 4], [4, 0, -3, 1]], [0, 0, 0, 0], [1, -2, 0.5, 3]),
+        ("zero_constant", [[0, 0, 0, 0], [0, 0, 0, 0]], [1, -2, 0.5, 3], [1, 2, -1, 0]),
+        ("epsilon_override", [[-1, 0, 1]], [1, 1, 1], [0, 0, 0]),
         ("random_gpt2_width", rng.normal(size=(7, 768)), rng.normal(size=768), rng.normal(size=768)),
         ("rank_three", rng.normal(size=(2, 3, 4)), [1, 2, 3, 4], [0, 1, 0, -1]),
         ("rank_one", [1, 2, 4], [1, 1, 1], [0, 0, 0]),
@@ -73,19 +78,52 @@ def cases(weights, config):
         x, gamma, bias = (np.asarray(a, dtype=np.float32) for a in (x, gamma, bias))
         request = {"operation": "layer_norm", "input": tensor_json(x),
                    "gamma": tensor_json(gamma), "bias": tensor_json(bias)}
+        epsilon = config["layer_norm_epsilon"]
+        if name == "epsilon_override":
+            epsilon = request["epsilon"] = 0.25
+        yield f"layer_norm.{name}", request, layer_norm(x, gamma, bias, epsilon)
+
+    for name, source, bounds, transpose in (
+        ("offset_view", np.arange(20, dtype=np.float32).reshape(5, 4) - 5,
+         [[1, 4, 1], [0, 4, 1]], False),
+        ("stepped_view", np.arange(24, dtype=np.float32).reshape(3, 8) / 4 - 2,
+         [[0, 3, 1], [1, 8, 2]], False),
+        ("transposed_view", np.arange(12, dtype=np.float32).reshape(3, 4) / 4,
+         None, True),
+    ):
+        x = source.T if transpose else source[tuple(slice(*axis) for axis in bounds)]
+        gamma = np.linspace(0.5, 1.5, x.shape[-1], dtype=np.float32)
+        bias = np.arange(x.shape[-1], dtype=np.float32) / 8
+        request = {"operation": "layer_norm", "input": tensor_json(source),
+                   "gamma": tensor_json(gamma), "bias": tensor_json(bias)}
+        if transpose:
+            request["input_transpose"] = True
+        else:
+            request["input_slice"] = bounds
         yield f"layer_norm.{name}", request, layer_norm(x, gamma, bias, config["layer_norm_epsilon"])
+
+    x = rng.normal(size=(3, config["n_embd"])).astype(np.float32)
+    gamma, bias = weights["h.0.ln_1.weight"], weights["h.0.ln_1.bias"]
+    request = {"operation": "layer_norm", "input": tensor_json(x),
+               "gamma": tensor_json(gamma), "bias": tensor_json(bias)}
+    yield "layer_norm.learned_affine", request, layer_norm(x, gamma, bias, config["layer_norm_epsilon"])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runner", type=Path)
     parser.add_argument("--model-dir", type=Path, default=ROOT / "models/gpt2")
+    parser.add_argument("--group", choices=("all", "layer_norm"), default="all")
     args = parser.parse_args()
     config = json.loads((args.model_dir / "config.json").read_text())
     weights = load_weights(args.model_dir / "model.safetensors")
     failures = 0
     total = 0
     for name, request, expected in cases(weights, config):
+        # batch_layer_norm documents 2D [tokens, width] inputs. Keep older
+        # rank-one/rank-three probes in the full suite, outside this group.
+        if args.group == "layer_norm" and (request["operation"] != "layer_norm" or expected.ndim != 2):
+            continue
         total += 1
         # Separate processes keep a crashing shape case from hiding other results.
         try:
@@ -99,7 +137,12 @@ def main():
             print(f"FAIL {name}: exit={result.returncode} {result.stderr.strip()}", flush=True)
             failures += 1
             continue
-        output = json.loads(result.stdout.rsplit("NUMERICS ", 1)[1])
+        try:
+            output = json.loads(result.stdout.rsplit("NUMERICS ", 1)[1])
+        except (ValueError, IndexError) as error:
+            print(f"FAIL {name}: invalid runner output: {error}", flush=True)
+            failures += 1
+            continue
         if output["shape"] != list(expected.shape):
             print(f"FAIL {name}: shape={output['shape']}, expected={list(expected.shape)}", flush=True)
             failures += 1
@@ -110,9 +153,23 @@ def main():
         error = np.abs(actual.astype(np.float64) - expected.astype(np.float64))
         max_error = float(error.max()) if error.size else 0.0
         passed = np.allclose(actual, expected, rtol=1e-5, atol=1e-5, equal_nan=False)
+        unchanged = True
+        if request["operation"] == "layer_norm":
+            for field in ("input", "gamma", "bias"):
+                original = request[field]
+                original = np.asarray(original["data"], dtype=np.float32).reshape(original["shape"])
+                if field == "input":
+                    if "input_slice" in request:
+                        original = original[tuple(slice(*axis) for axis in request["input_slice"])]
+                    if request.get("input_transpose"):
+                        original = original.T
+                after = output[field]
+                unchanged &= after["shape"] == list(original.shape) and np.array_equal(
+                    np.asarray(after["data"], dtype=np.float32).reshape(original.shape), original)
+        passed &= unchanged
         failures += not passed
         print(f"{'PASS' if passed else 'FAIL'} {name}: values={actual.size}, "
-              f"max_abs_error={max_error:.9g}, nonfinite={int((~finite).sum())}", flush=True)
+              f"max_abs_error={max_error:.9g}, nonfinite={int((~finite).sum())}, inputs_unchanged={unchanged}", flush=True)
     print(f"{total - failures}/{total} passed (rtol=1e-5, atol=1e-5)")
     return int(failures != 0)
 
